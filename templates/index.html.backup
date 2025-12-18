@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система Детекции Людей - Mac & iPhone</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --card-gradient: linear-gradient(45deg, #6a11cb 0%, #2575fc 100%);
+            --success-gradient: linear-gradient(45deg, #00b09b, #96c93d);
+            --danger-gradient: linear-gradient(45deg, #ff416c, #ff4b2b);
+        }
+
+        body {
+            background: var(--primary-gradient);
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+        }
+
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            border: none;
+            margin-bottom: 20px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(10px);
+            background: rgba(255, 255, 255, 0.95);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .card-header {
+            background: var(--card-gradient);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 15px 25px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            border: none;
+        }
+
+        .video-container {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            min-height: 500px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #videoStream {
+            width: 100%;
+            height: auto;
+            max-height: 600px;
+            border-radius: 10px;
+        }
+
+        .no-video {
+            color: #666;
+            font-size: 1.2rem;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .stats-card {
+            background: linear-gradient(135deg, #667eea20 0%, #764ba220 100%);
+        }
+
+        .feature-btn {
+            margin: 5px;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .feature-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: 0.5s;
+        }
+
+        .feature-btn:hover::before {
+            left: 100%;
+        }
+
+        .feature-btn.active {
+            background: var(--success-gradient);
+            border-color: #11998e;
+            color: white;
+        }
+
+        .control-btn {
+            font-size: 1.1rem;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-weight: 600;
+            transition: all 0.3s;
+            margin: 5px;
+            border: none;
+            position: relative;
+            overflow: hidden;
+            min-width: 150px;
+        }
+
+        .control-btn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 5px;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.5);
+            opacity: 0;
+            border-radius: 100%;
+            transform: scale(1, 1) translate(-50%);
+            transform-origin: 50% 50%;
+        }
+
+        .control-btn:focus:not(:active)::after {
+            animation: ripple 1s ease-out;
+        }
+
+        @keyframes ripple {
+            0% {
+                transform: scale(0, 0);
+                opacity: 0.5;
+            }
+            100% {
+                transform: scale(20, 20);
+                opacity: 0;
+            }
+        }
+
+        .control-btn.start {
+            background: var(--success-gradient);
+        }
+
+        .control-btn.stop {
+            background: var(--danger-gradient);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .snapshot-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .snapshot-item {
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .snapshot-item:hover {
+            transform: scale(1.05) rotate(2deg);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+
+        .snapshot-item img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+        }
+
+        .snapshot-time {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8));
+            color: white;
+            padding: 8px;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(40, 167, 69, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(40, 167, 69, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(40, 167, 69, 0);
+            }
+        }
+
+        .status-online {
+            background: #28a745;
+        }
+
+        .status-offline {
+            background: #dc3545;
+            animation: none;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #2d3436;
+            margin: 10px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #636e72;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-weight: 600;
+        }
+
+        .camera-select {
+            border-radius: 25px;
+            padding: 10px 20px;
+            border: 2px solid #6a11cb;
+            background: white;
+        }
+
+        .iphone-settings {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 10px;
+        }
+
+        .device-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin: 2px;
+        }
+
+        .device-mac {
+            background: #007aff;
+            color: white;
+        }
+
+        .device-iphone {
+            background: linear-gradient(45deg, #ff9500, #ff2d55);
+            color: white;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Анимации */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        /* Адаптивность */
+        @media (max-width: 768px) {
+            .video-container {
+                min-height: 300px;
+            }
+
+            .control-btn {
+                padding: 10px 20px;
+                min-width: 120px;
+                font-size: 1rem;
+            }
+
+            .stat-value {
+                font-size: 2rem;
+            }
+        }
+
+        /* Темная тема */
+        @media (prefers-color-scheme: dark) {
+            .card {
+                background: rgba(30, 30, 40, 0.95);
+                color: white;
+            }
+
+            .stat-value {
+                color: #dfe6e9;
+            }
+
+            .stat-label {
+                color: #b2bec3;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid py-4">
+        <!-- Заголовок -->
+        <div class="row">
+            <div class="col-12 mb-4">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <h1 class="display-5 fw-bold mb-3">
+                            <i class="fas fa-robot me-3"></i>Система Детекции Людей
+                        </h1>
+                        <p class="lead mb-0">Поддержка Mac и iPhone • Нейронные сети • Real-time мониторинг</p>
+                        <div class="mt-3">
+                            <span class="device-badge device-mac">
+                                <i class="fab fa-apple me-1"></i> macOS
+                            </span>
+                            <span class="device-badge device-iphone">
+                                <i class="fas fa-mobile-alt me-1"></i> iPhone
+                            </span>
+                            <span class="device-badge" style="background: #6c5ce7; color: white;">
+                                <i class="fas fa-wifi me-1"></i> Wi-Fi
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Основная видеопанель -->
+            <div class="col-lg-8">
+                <!-- Видео и управление -->
+                <div class="card fade-in">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>
+                            <i class="fas fa-video me-2"></i>Вид с камеры
+                            <span id="cameraNameBadge" class="badge bg-info ms-2">Камера 0</span>
+                        </span>
+                        <div class="status-display">
+                            <span class="status-indicator status-offline" id="statusIndicator"></span>
+                            <span id="statusText">Неактивна</span>
+                            <span id="loadingIndicator" class="loading" style="display: none;"></span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <!-- Видеопоток -->
+                        <div class="video-container mb-4">
+                            <img id="videoStream" src="{{ url_for('video_feed') }}"
+                                 onerror="this.onerror=null; this.src=''; this.alt='Нет видеопотока';"
+                                 class="w-100 h-100">
+                            <div id="noVideoMessage" class="no-video" style="display: none;">
+                                <i class="fas fa-video-slash fa-3x mb-3"></i>
+                                <p>Видеопоток неактивен</p>
+                                <p class="small">Нажмите "Запуск" для начала работы</p>
+                            </div>
+                        </div>
+
+                        <!-- Управление камерой -->
+                        <div class="row mb-4">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-bold">
+                                    <i class="fas fa-camera me-2"></i>Выбор камеры
+                                </label>
+                                <select class="form-select camera-select" id="cameraSelect">
+                                    {% for camera in camera_options %}
+                                        <option value="{{ camera.id }}"
+                                                {% if loop.first %}selected{% endif %}>
+                                            {{ camera.name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fw-bold">
+                                    <i class="fas fa-mobile-alt me-2"></i>Настройки iPhone
+                                </label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control"
+                                           placeholder="IP адрес"
+                                           id="iphoneIP"
+                                           value="192.168.1.100">
+                                    <input type="number" class="form-control"
+                                           placeholder="Порт"
+                                           id="iphonePort"
+                                           value="8080">
+                                    <button class="btn btn-outline-primary"
+                                            type="button"
+                                            onclick="updateIphoneSettings()">
+                                        <i class="fas fa-save"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Основные кнопки управления -->
+                        <div class="d-flex flex-wrap justify-content-center gap-3">
+                            <button class="btn control-btn start"
+                                    onclick="startDetection()"
+                                    id="startBtn">
+                                <i class="fas fa-play me-2"></i>Запуск детекции
+                            </button>
+                            <button class="btn control-btn stop"
+                                    onclick="stopDetection()"
+                                    id="stopBtn"
+                                    disabled>
+                                <i class="fas fa-stop me-2"></i>Остановка
+                            </button>
+                            <button class="btn btn-success control-btn"
+                                    onclick="saveSnapshot()"
+                                    id="snapshotBtn">
+                                <i class="fas fa-camera me-2"></i>Сделать снимок
+                            </button>
+                            <button class="btn btn-warning control-btn"
+                                    onclick="resetStats()">
+                                <i class="fas fa-redo me-2"></i>Сброс статистики
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- График статистики -->
+                <div class="card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-chart-line me-2"></i>График обнаружения людей
+                    </div>
+                    <div class="card-body" style="height: 250px;">
+                        <canvas id="peopleChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Панель управления и статистики -->
+            <div class="col-lg-4">
+                <!-- Статистика -->
+                <div class="card stats-card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-chart-bar me-2"></i>Статистика в реальном времени
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-6 mb-4">
+                                <div class="stat-value" id="fpsValue">0</div>
+                                <div class="stat-label">FPS</div>
+                            </div>
+                            <div class="col-6 mb-4">
+                                <div class="stat-value" id="peopleValue">0</div>
+                                <div class="stat-label">Людей сейчас</div>
+                            </div>
+                            <div class="col-6 mb-4">
+                                <div class="stat-value" id="maxPeopleValue">0</div>
+                                <div class="stat-label">Максимум</div>
+                            </div>
+                            <div class="col-6 mb-4">
+                                <div class="stat-value" id="sessionTime">0</div>
+                                <div class="stat-label">Секунд работы</div>
+                            </div>
+                            <div class="col-12">
+                                <hr>
+                                <div class="d-flex justify-content-between">
+                                    <span class="stat-label">Обнаружено кадров:</span>
+                                    <span class="fw-bold" id="totalDetections">0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Функции системы -->
+                <div class="card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-cogs me-2"></i>Функции системы
+                    </div>
+                    <div class="card-body">
+                        <div class="row" id="featuresContainer">
+                            <!-- Функции будут загружены динамически -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Последние снимки -->
+                <div class="card fade-in">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-images me-2"></i>Последние снимки</span>
+                        <div>
+                            <button class="btn btn-sm btn-outline-danger"
+                                    onclick="clearSnapshots()"
+                                    title="Очистить все">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="snapshot-grid" id="snapshotsContainer">
+                            <div class="text-center text-muted py-4">
+                                <i class="fas fa-images fa-2x mb-2"></i>
+                                <p>Снимки появятся здесь</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Информация -->
+                <div class="card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-info-circle me-2"></i>Информация о системе
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <p class="mb-1">
+                                <i class="fas fa-microchip me-2 text-primary"></i>
+                                <strong>Модель:</strong> MobileNet SSD
+                            </p>
+                            <p class="mb-1">
+                                <i class="fas fa-code me-2 text-success"></i>
+                                <strong>Версия:</strong> 3.0
+                            </p>
+                            <p class="mb-1">
+                                <i class="fas fa-calendar me-2 text-warning"></i>
+                                <strong>Обновлено:</strong> <span id="currentDate"></span>
+                            </p>
+                        </div>
+                        <div class="alert alert-info small mb-0">
+                            <i class="fas fa-lightbulb me-1"></i>
+                            <strong>Совет:</strong> Для использования iPhone установите приложение IP Webcam и введите его IP-адрес выше.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- НИКС Система - Дополнительные панели -->
+        <div class="row mt-4">
+            <!-- Тепловая карта и загруженность -->
+            <div class="col-lg-8">
+                <div class="card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-fire me-2"></i>НИКС - Интерактивная тепловая карта
+                    </div>
+                    <div class="card-body">
+                        <div id="heatmapContainer" style="position: relative; width: 100%; height: 300px; background: #f0f0f0; border-radius: 8px; overflow: hidden;">
+                            <img id="heatmapImage" src="" alt="Тепловая карта" style="width: 100%; height: 100%; object-fit: cover;">
+                            <div id="heatmapLoading" class="text-center" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);">
+                                <div class="spinner-border" role="status">
+                                    <span class="visually-hidden">Загрузка...</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-6">
+                                <div class="text-center">
+                                    <div class="stat-value" id="congestionValue">0%</div>
+                                    <div class="stat-label">Уровень загруженности</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-center">
+                                    <div class="stat-value" id="hotspotCount">0</div>
+                                    <div class="stat-label">Горячих точек</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Зоны помещения -->
+                <div class="card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-th me-2"></i>Распределение по зонам
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="topLeftZone">0</div>
+                                    <small>Верхний левый</small>
+                                </div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="topCenterZone">0</div>
+                                    <small>Верхний центр</small>
+                                </div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="topRightZone">0</div>
+                                    <small>Верхний правый</small>
+                                </div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="middleLeftZone">0</div>
+                                    <small>Средний левый</small>
+                                </div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="middleCenterZone">0</div>
+                                    <small>Центр</small>
+                                </div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #30cfd0 0%, #330867 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="middleRightZone">0</div>
+                                    <small>Средний правый</small>
+                                </div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="bottomLeftZone">0</div>
+                                    <small>Нижний левый</small>
+                                </div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #ff9a56 0%, #ff6a88 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="bottomCenterZone">0</div>
+                                    <small>Нижний центр</small>
+                                </div>
+                            </div>
+                            <div class="col-4 text-center">
+                                <div style="background: linear-gradient(135deg, #667ee9 0%, #764ba2 100%); padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                    <div class="stat-value" style="font-size: 1.8rem; margin: 5px 0;" id="bottomRightZone">0</div>
+                                    <small>Нижний правый</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Прогноз загруженности -->
+            <div class="col-lg-4">
+                <div class="card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-crystal-ball me-2"></i>Прогноз загруженности
+                    </div>
+                    <div class="card-body">
+                        <div class="forecast-item mb-3" id="forecast10min">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">За 10 минут</h6>
+                                    <small class="text-muted">Предыдущее значение: <span id="forecast10prev">-</span></small>
+                                </div>
+                                <div class="text-end">
+                                    <div style="font-size: 1.8rem; font-weight: bold;" id="forecast10count">0</div>
+                                    <small id="forecast10trend" class="badge bg-success">Стабильно</small>
+                                </div>
+                            </div>
+                            <div class="progress" style="height: 8px; margin-top: 8px;">
+                                <div id="forecast10bar" class="progress-bar bg-success" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="forecast-item mb-3" id="forecast30min">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">За 30 минут</h6>
+                                    <small class="text-muted">Предыдущее значение: <span id="forecast30prev">-</span></small>
+                                </div>
+                                <div class="text-end">
+                                    <div style="font-size: 1.8rem; font-weight: bold;" id="forecast30count">0</div>
+                                    <small id="forecast30trend" class="badge bg-success">Стабильно</small>
+                                </div>
+                            </div>
+                            <div class="progress" style="height: 8px; margin-top: 8px;">
+                                <div id="forecast30bar" class="progress-bar bg-info" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="forecast-item" id="forecast60min">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">За 60 минут</h6>
+                                    <small class="text-muted">Предыдущее значение: <span id="forecast60prev">-</span></small>
+                                </div>
+                                <div class="text-end">
+                                    <div style="font-size: 1.8rem; font-weight: bold;" id="forecast60count">0</div>
+                                    <small id="forecast60trend" class="badge bg-success">Стабильно</small>
+                                </div>
+                            </div>
+                            <div class="progress" style="height: 8px; margin-top: 8px;">
+                                <div id="forecast60bar" class="progress-bar bg-warning" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Рекомендации -->
+                <div class="card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-lightbulb me-2"></i>Рекомендации
+                    </div>
+                    <div class="card-body">
+                        <div id="recommendationsContainer">
+                            <div class="text-center text-muted py-2">
+                                <i class="fas fa-loading fa-spin"></i> Загрузка...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Рисковые зоны -->
+                <div class="card fade-in">
+                    <div class="card-header">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Рисковые зоны
+                    </div>
+                    <div class="card-body">
+                        <div id="riskZonesContainer">
+                            <div class="text-center text-muted py-2">
+                                <i class="fas fa-check-circle text-success"></i> Нет рисковых зон
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Футер -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body text-center text-muted small">
+                        <p class="mb-0">
+                            НИКС - Система мониторинга загруженности © 2024 |
+                            Поддержка: Mac (все модели), iPhone (iOS 12+) |
+                            <i class="fas fa-heart text-danger"></i>
+                            Работает на нейронных сетях
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Глобальные переменные
+        let statusInterval;
+        let chart;
+        let currentCamera = 0;
+        let isProcessing = false;
+
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            // Установка текущей даты
+            document.getElementById('currentDate').textContent = new Date().toLocaleDateString('ru-RU', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+
+            // Проверка видеопотока
+            checkVideoStream();
+
+            // Загрузка функций
+            loadFeatures();
+
+            // Начало обновления статуса
+            updateStatus();
+            statusInterval = setInterval(updateStatus, 2000);
+
+            // Инициализация графика
+            initChart();
+
+            // Автоматическое обнаружение камер
+            detectAvailableCameras();
+
+            // Добавляем обработчик изменения камеры
+            document.getElementById('cameraSelect').addEventListener('change', function() {
+                changeCamera(this.value);
+            });
+        });
+
+        // Проверка видеопотока
+        function checkVideoStream() {
+            const videoStream = document.getElementById('videoStream');
+            const noVideoMessage = document.getElementById('noVideoMessage');
+
+            // Проверяем, загружается ли изображение
+            if (!videoStream.src || videoStream.naturalWidth === 0) {
+                noVideoMessage.style.display = 'block';
+                videoStream.style.display = 'none';
+            } else {
+                noVideoMessage.style.display = 'none';
+                videoStream.style.display = 'block';
+            }
+        }
+
+        // Обнаружение доступных камер
+        async function detectAvailableCameras() {
+            try {
+                const response = await fetch('/get_available_cameras');
+                const data = await response.json();
+
+                if (data.cameras && data.cameras.length > 0) {
+                    const select = document.getElementById('cameraSelect');
+                    // Оставляем первые 3 опции (Mac, iPhone, ручной ввод)
+                    while (select.options.length > 3) {
+                        select.remove(3);
+                    }
+
+                    // Добавляем обнаруженные камеры
+                    data.cameras.forEach(camera => {
+                        const option = document.createElement('option');
+                        option.value = camera.id;
+                        option.text = `${camera.name} (ID: ${camera.id})`;
+                        select.add(option);
+                    });
+
+                    showNotification(`Обнаружено ${data.cameras.length} камер`, 'success');
+                }
+            } catch (error) {
+                console.error('Ошибка при обнаружении камер:', error);
+            }
+        }
+
+        // Инициализация графика
+        function initChart() {
+            const ctx = document.getElementById('peopleChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Количество людей',
+                        data: [],
+                        borderColor: '#4e73df',
+                        backgroundColor: 'rgba(78, 115, 223, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#4e73df',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(0, 0, 0, 0.7)',
+                            titleFont: { size: 14 },
+                            bodyFont: { size: 14 },
+                            padding: 10
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0,0,0,0.1)'
+                            },
+                            ticks: {
+                                stepSize: 1,
+                                font: { size: 12 }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            },
+                            ticks: {
+                                font: { size: 12 }
+                            }
+                        }
+                    },
+                    interaction: {
+                        intersect: false,
+                        mode: 'nearest'
+                    }
+                }
+            });
+        }
+
+        // Обновление статуса системы
+        async function updateStatus() {
+            try {
+                const response = await fetch('/get_status');
+                const data = await response.json();
+
+                // Обновление индикатора статуса
+                const statusIndicator = document.getElementById('statusIndicator');
+                const statusText = document.getElementById('statusText');
+                const loadingIndicator = document.getElementById('loadingIndicator');
+
+                if (data.is_running) {
+                    statusIndicator.className = 'status-indicator status-online';
+                    statusText.textContent = 'Активна';
+                    loadingIndicator.style.display = 'none';
+
+                    // Обновляем состояние кнопок
+                    document.getElementById('startBtn').disabled = true;
+                    document.getElementById('stopBtn').disabled = false;
+                    document.getElementById('snapshotBtn').disabled = false;
+                } else {
+                    statusIndicator.className = 'status-indicator status-offline';
+                    statusText.textContent = 'Неактивна';
+
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('stopBtn').disabled = true;
+                }
+
+                // Обновление статистики
+                document.getElementById('fpsValue').textContent = data.fps;
+                document.getElementById('peopleValue').textContent = data.people_count;
+                document.getElementById('maxPeopleValue').textContent = data.max_people;
+                document.getElementById('sessionTime').textContent = data.session_time;
+                document.getElementById('totalDetections').textContent = data.total_detections;
+
+                // Обновление названия камеры
+                const cameraSelect = document.getElementById('cameraSelect');
+                const selectedOption = cameraSelect.options[cameraSelect.selectedIndex];
+                document.getElementById('cameraNameBadge').textContent = selectedOption.text;
+
+                // Обновление графика
+                if (data.people_history && data.people_history.length > 0) {
+                    updateChart(data.people_history);
+                }
+
+                // Обновление снимков
+                if (data.snapshots && data.snapshots.length > 0) {
+                    updateSnapshots(data.snapshots);
+                }
+
+            } catch (error) {
+                console.error('Ошибка при обновлении статуса:', error);
+                showNotification('Ошибка соединения с сервером', 'danger');
+            }
+
+            // Проверяем видеопоток
+            checkVideoStream();
+        }
+
+        // Обновление графика
+        function updateChart(history) {
+            if (!chart) return;
+
+            // Создаем метки времени
+            const labels = [];
+            const now = new Date();
+            for (let i = history.length - 1; i >= 0; i--) {
+                const time = new Date(now.getTime() - (history.length - 1 - i) * 2000);
+                labels.push(time.getSeconds() + 's');
+            }
+
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = history;
+            chart.update('none'); // Без анимации для производительности
+        }
+
+        // Загрузка функций
+        async function loadFeatures() {
+            try {
+                const response = await fetch('/get_status');
+                const data = await response.json();
+
+                const container = document.getElementById('featuresContainer');
+                container.innerHTML = '';
+
+                Object.entries(data.feature_descriptions).forEach(([id, description]) => {
+                    const isActive = data.active_features[id];
+
+                    const featureDiv = document.createElement('div');
+                    featureDiv.className = 'col-6 mb-3';
+                    featureDiv.innerHTML = `
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox"
+                                   role="switch"
+                                   id="feature-${id}"
+                                   ${isActive ? 'checked' : ''}
+                                   onchange="toggleFeature(${id})">
+                            <label class="form-check-label" for="feature-${id}">
+                                <i class="fas fa-${isActive ? 'check-circle text-success' : 'times-circle text-secondary'} me-2"></i>
+                                ${description}
+                            </label>
+                        </div>
+                    `;
+                    container.appendChild(featureDiv);
+                });
+
+            } catch (error) {
+                console.error('Ошибка при загрузке функций:', error);
+                showNotification('Ошибка загрузки функций', 'danger');
+            }
+        }
+
+        // Включение/выключение функции
+        async function toggleFeature(featureId) {
+            if (isProcessing) return;
+
+            try {
+                isProcessing = true;
+                const button = document.getElementById(`feature-${featureId}`);
+                const icon = button.parentElement.querySelector('i');
+
+                // Визуальная обратная связь
+                icon.className = 'fas fa-sync fa-spin me-2';
+
+                const response = await fetch('/toggle_feature', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ feature_id: featureId })
+                });
+
+                const data = await response.json();
+                if (data.status === 'success') {
+                    icon.className = data.enabled ?
+                        'fas fa-check-circle text-success me-2' :
+                        'fas fa-times-circle text-secondary me-2';
+
+                    showNotification(
+                        `${data.enabled ? 'Включена' : 'Выключена'}: ${detection_system.feature_descriptions[featureId]}`,
+                        data.enabled ? 'success' : 'warning'
+                    );
+                }
+            } catch (error) {
+                console.error('Ошибка при переключении функции:', error);
+                showNotification('Ошибка при переключении функции', 'danger');
+            } finally {
+                isProcessing = false;
+            }
+        }
+
+        // Обновление снимков
+        function updateSnapshots(snapshots) {
+            const container = document.getElementById('snapshotsContainer');
+
+            if (snapshots.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-images fa-2x mb-2"></i>
+                        <p>Снимки появятся здесь</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = '';
+
+            snapshots.reverse().forEach(snapshot => {
+                const snapshotDiv = document.createElement('div');
+                snapshotDiv.className = 'snapshot-item fade-in';
+                snapshotDiv.innerHTML = `
+                    <img src="data:image/jpeg;base64,${snapshot.image}"
+                         alt="Snapshot ${snapshot.timestamp}"
+                         loading="lazy">
+                    <div class="snapshot-time">
+                        <i class="fas fa-clock me-1"></i>${snapshot.timestamp}
+                        <br>
+                        <small><i class="fas fa-user me-1"></i>${snapshot.people} чел.</small>
+                    </div>
+                `;
+                snapshotDiv.onclick = () => {
+                    const win = window.open('', '_blank');
+                    win.document.write(`
+                        <html>
+                            <head>
+                                <title>Снимок ${snapshot.timestamp}</title>
+                                <style>
+                                    body { margin: 0; padding: 20px; background: #f0f0f0; }
+                                    img { max-width: 100%; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+                                </style>
+                            </head>
+                            <body>
+                                <img src="data:image/jpeg;base64,${snapshot.image}" alt="Snapshot">
+                                <p style="text-align: center; margin-top: 10px; color: #666;">
+                                    Снимок от ${snapshot.timestamp} | ${snapshot.people} человек
+                                </p>
+                            </body>
+                        </html>
+                    `);
+                };
+                container.appendChild(snapshotDiv);
+            });
+        }
+
+        // Управление детекцией
+        async function startDetection() {
+            if (isProcessing) return;
+
+            try {
+                isProcessing = true;
+                const startBtn = document.getElementById('startBtn');
+                const loadingIndicator = document.getElementById('loadingIndicator');
+
+                startBtn.disabled = true;
+                loadingIndicator.style.display = 'inline-block';
+
+                const response = await fetch('/start_detection', {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                showNotification(data.message, data.status === 'started' ? 'success' : 'warning');
+
+                // Обновление статуса через 2 секунды
+                setTimeout(updateStatus, 2000);
+
+            } catch (error) {
+                console.error('Ошибка при запуске:', error);
+                showNotification('Ошибка при запуске детекции', 'danger');
+            } finally {
+                isProcessing = false;
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('loadingIndicator').style.display = 'none';
+            }
+        }
+
+        async function stopDetection() {
+            if (isProcessing) return;
+
+            try {
+                isProcessing = true;
+                const stopBtn = document.getElementById('stopBtn');
+                stopBtn.disabled = true;
+
+                const response = await fetch('/stop_detection', {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                showNotification(data.message, data.status === 'stopped' ? 'info' : 'warning');
+
+                // Обновление статуса через 2 секунды
+                setTimeout(updateStatus, 2000);
+
+            } catch (error) {
+                console.error('Ошибка при остановке:', error);
+                showNotification('Ошибка при остановке детекции', 'danger');
+            } finally {
+                isProcessing = false;
+            }
+        }
+
+        // Смена камеры
+        async function changeCamera(cameraSource) {
+            if (isProcessing) return;
+
+            try {
+                isProcessing = true;
+                const loadingIndicator = document.getElementById('loadingIndicator');
+                loadingIndicator.style.display = 'inline-block';
+
+                const response = await fetch('/change_camera', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ camera_source: cameraSource })
+                });
+
+                const data = await response.json();
+                if (data.status === 'success') {
+                    showNotification(`Камера изменена: ${cameraSource}`, 'success');
+
+                    // Если детекция была запущена, перезапускаем её
+                    const statusResponse = await fetch('/get_status');
+                    const statusData = await statusResponse.json();
+
+                    if (statusData.is_running) {
+                        await stopDetection();
+                        setTimeout(startDetection, 1000);
+                    }
+                } else {
+                    showNotification('Ошибка при смене камеры', 'danger');
+                }
+            } catch (error) {
+                console.error('Ошибка при смене камеры:', error);
+                showNotification('Ошибка при смене камеры', 'danger');
+            } finally {
+                isProcessing = false;
+                document.getElementById('loadingIndicator').style.display = 'none';
+            }
+        }
+
+        // Обновление настроек iPhone
+        async function updateIphoneSettings() {
+            const ip = document.getElementById('iphoneIP').value;
+            const port = document.getElementById('iphonePort').value;
+
+            try {
+                const response = await fetch('/update_iphone_settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ ip: ip, port: parseInt(port) })
+                });
+
+                const data = await response.json();
+                showNotification(data.message, 'success');
+            } catch (error) {
+                console.error('Ошибка при обновлении настроек:', error);
+                showNotification('Ошибка при обновлении настроек iPhone', 'danger');
+            }
+        }
+
+        // Сохранение снимка
+        async function saveSnapshot() {
+            if (isProcessing) return;
+
+            try {
+                isProcessing = true;
+                const snapshotBtn = document.getElementById('snapshotBtn');
+                const originalText = snapshotBtn.innerHTML;
+                snapshotBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Сохранение...';
+                snapshotBtn.disabled = true;
+
+                const response = await fetch('/save_snapshot', {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                if (data.status === 'success') {
+                    showNotification('Снимок успешно сохранен!', 'success');
+                    // Визуальный эффект для камеры
+                    const videoStream = document.getElementById('videoStream');
+                    videoStream.style.opacity = '0.5';
+                    setTimeout(() => { videoStream.style.opacity = '1'; }, 300);
+
+                    setTimeout(updateStatus, 1000);
+                } else {
+                    showNotification(data.message, 'warning');
+                }
+            } catch (error) {
+                console.error('Ошибка при сохранении снимка:', error);
+                showNotification('Ошибка при сохранении снимка', 'danger');
+            } finally {
+                isProcessing = false;
+                const snapshotBtn = document.getElementById('snapshotBtn');
+                snapshotBtn.innerHTML = originalText;
+                snapshotBtn.disabled = false;
+            }
+        }
+
+        // Очистка снимков
+        async function clearSnapshots() {
+            if (!confirm('Вы уверены, что хотите удалить все снимки?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/clear_snapshots', {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                if (data.status === 'success') {
+                    showNotification('Все снимки удалены', 'info');
+                    setTimeout(updateStatus, 1000);
+                }
+            } catch (error) {
+                console.error('Ошибка при очистке снимков:', error);
+                showNotification('Ошибка при очистке снимков', 'danger');
+            }
+        }
+
+        // Сброс статистики
+        async function resetStats() {
+            if (!confirm('Вы уверены, что хотите сбросить всю статистику?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/reset_stats', {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+                if (data.status === 'success') {
+                    showNotification('Статистика успешно сброшена', 'info');
+                    setTimeout(updateStatus, 1000);
+                }
+            } catch (error) {
+                console.error('Ошибка при сбросе статистики:', error);
+                showNotification('Ошибка при сбросе статистики', 'danger');
+            }
+        }
+
+        // Уведомления
+        function showNotification(message, type = 'info') {
+            // Удаляем старые уведомления
+            const oldNotifications = document.querySelectorAll('.alert-notification');
+            oldNotifications.forEach(n => {
+                n.style.animation = 'fadeOut 0.3s ease-out forwards';
+                setTimeout(() => n.remove(), 300);
+            });
+
+            // Создаем новое уведомление
+            const notification = document.createElement('div');
+            notification.className = `alert alert-${type} alert-notification position-fixed`;
+            notification.style.cssText = `
+                top: 20px;
+                right: 20px;
+                z-index: 9999;
+                min-width: 300px;
+                max-width: 400px;
+                box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+                animation: slideIn 0.3s ease-out;
+                border-radius: 10px;
+                border: none;
+            `;
+
+            const icons = {
+                'success': 'fas fa-check-circle',
+                'danger': 'fas fa-exclamation-circle',
+                'warning': 'fas fa-exclamation-triangle',
+                'info': 'fas fa-info-circle'
+            };
+
+            notification.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="${icons[type] || 'fas fa-info-circle'} me-3" style="font-size: 1.5rem;"></i>
+                    <div class="flex-grow-1">${message}</div>
+                    <button type="button" class="btn-close" onclick="this.parentElement.parentElement.remove()"></button>
+                </div>
+            `;
+
+            document.body.appendChild(notification);
+
+            // Автоматическое удаление через 5 секунд
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.style.animation = 'fadeOut 0.3s ease-out forwards';
+                    setTimeout(() => notification.remove(), 300);
+                }
+            }, 5000);
+        }
+
+        // Стили для анимаций
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from {
+                    transform: translateX(100%) translateY(-20px);
+                    opacity: 0;
+                }
+                to {
+                    transform: translateX(0) translateY(0);
+                    opacity: 1;
+                }
+            }
+
+            @keyframes fadeOut {
+                from {
+                    opacity: 1;
+                    transform: translateX(0) translateY(0);
+                }
+                to {
+                    opacity: 0;
+                    transform: translateX(100%) translateY(-20px);
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Полноэкранный режим
+        function toggleFullscreen() {
+            const videoElement = document.getElementById('videoStream');
+
+            if (!document.fullscreenElement) {
+                if (videoElement.requestFullscreen) {
+                    videoElement.requestFullscreen();
+                } else if (videoElement.webkitRequestFullscreen) {
+                    videoElement.webkitRequestFullscreen();
+                } else if (videoElement.msRequestFullscreen) {
+                    videoElement.msRequestFullscreen();
+                }
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                } else if (document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                } else if (document.msExitFullscreen) {
+                    document.msExitFullscreen();
+                }
+            }
+        }
+
+        // Обработка закрытия страницы
+        window.addEventListener('beforeunload', function() {
+            if (statusInterval) {
+                clearInterval(statusInterval);
+            }
+            // Остановка детекции при закрытии страницы
+            fetch('/stop_detection', { method: 'POST', keepalive: true });
+        });
+
+        // Обработка клавиатуры
+        document.addEventListener('keydown', function(e) {
+            // Пробел - запуск/остановка
+            if (e.code === 'Space') {
+                e.preventDefault();
+                const statusIndicator = document.getElementById('statusIndicator');
+                if (statusIndicator.classList.contains('status-online')) {
+                    stopDetection();
+                } else {
+                    startDetection();
+                }
+            }
+            // S - снимок
+            if (e.code === 'KeyS' && !e.ctrlKey) {
+                saveSnapshot();
+            }
+            // F - полный экран
+            if (e.code === 'KeyF' && !e.ctrlKey) {
+                toggleFullscreen();
+            }
+            // R - сброс статистики
+            if (e.code === 'KeyR' && !e.ctrlKey) {
+                resetStats();
+            }
+        });
+
+        // ==========================================
+        // НИКС - Функции для тепловой карты и прогноза
+        // ==========================================
+
+        // Обновление тепловой карты
+        async function updateNiksHeatmap() {
+            try {
+                const response = await fetch('/get_heatmap_image');
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    document.getElementById('heatmapImage').src = `data:image/jpeg;base64,${data.image}`;
+                }
+            } catch (error) {
+                console.error('Ошибка при получении тепловой карты:', error);
+            }
+        }
+
+        // Обновление данных тепловой карты
+        async function updateNiksData() {
+            try {
+                // Получить данные тепловой карты
+                const heatmapRes = await fetch('/get_heatmap');
+                const heatmapData = heatmapRes.json();
+
+                // Получить прогноз
+                const forecastRes = await fetch('/predict_load');
+                const forecastData = forecastRes.json();
+
+                // Получить рисковые зоны
+                const riskRes = await fetch('/get_risk_zones');
+                const riskData = riskRes.json();
+
+                Promise.all([heatmapData, forecastData, riskData]).then(([heatmap, forecast, risk]) => {
+                    updateHeatmapData(heatmap);
+                    updateForecastData(forecast);
+                    updateRiskZones(risk);
+                });
+
+            } catch (error) {
+                console.error('Ошибка при обновлении данных НИКС:', error);
+            }
+        }
+
+        // Обновить данные тепловой карты на странице
+        function updateHeatmapData(data) {
+            if (data.status !== 'success') return;
+
+            // Обновить уровень загруженности
+            const congestion = (data.congestion_level * 100).toFixed(0);
+            document.getElementById('congestionValue').textContent = congestion + '%';
+
+            // Обновить счетчик горячих точек
+            document.getElementById('hotspotCount').textContent = data.hotspots.length;
+
+            // Обновить зоны
+            const zones = data.zones;
+            const maxZone = Math.max(...Object.values(zones));
+
+            Object.keys(zones).forEach(zone => {
+                const value = Math.round(zones[zone]);
+                const percentage = maxZone > 0 ? (zones[zone] / maxZone) * 100 : 0;
+                document.getElementById(zone + 'Zone').textContent = value;
+            });
+        }
+
+        // Обновить прогноз на странице
+        function updateForecastData(data) {
+            if (data.status !== 'success') return;
+
+            const forecasts = data.forecast.forecasts;
+
+            // Обновить 10-минутный прогноз
+            if (forecasts['10']) {
+                const f10 = forecasts['10'];
+                document.getElementById('forecast10count').textContent = f10.people_count;
+                document.getElementById('forecast10prev').textContent = f10.current_count;
+                document.getElementById('forecast10trend').textContent = f10.trend;
+                document.getElementById('forecast10bar').style.width = (f10.confidence * 100) + '%';
+                updateTrendBadge(document.getElementById('forecast10trend'), f10.trend);
+            }
+
+            // Обновить 30-минутный прогноз
+            if (forecasts['30']) {
+                const f30 = forecasts['30'];
+                document.getElementById('forecast30count').textContent = f30.people_count;
+                document.getElementById('forecast30prev').textContent = f30.current_count;
+                document.getElementById('forecast30trend').textContent = f30.trend;
+                document.getElementById('forecast30bar').style.width = (f30.confidence * 100) + '%';
+                updateTrendBadge(document.getElementById('forecast30trend'), f30.trend);
+            }
+
+            // Обновить 60-минутный прогноз
+            if (forecasts['60']) {
+                const f60 = forecasts['60'];
+                document.getElementById('forecast60count').textContent = f60.people_count;
+                document.getElementById('forecast60prev').textContent = f60.current_count;
+                document.getElementById('forecast60trend').textContent = f60.trend;
+                document.getElementById('forecast60bar').style.width = (f60.confidence * 100) + '%';
+                updateTrendBadge(document.getElementById('forecast60trend'), f60.trend);
+            }
+
+            // Обновить рекомендации
+            if (data.recommendations) {
+                updateRecommendations(data.recommendations);
+            }
+        }
+
+        // Обновить статус тренда
+        function updateTrendBadge(element, trend) {
+            if (trend === 'INCREASING') {
+                element.className = 'badge bg-danger';
+                element.innerHTML = '↑ Растет';
+            } else if (trend === 'DECREASING') {
+                element.className = 'badge bg-success';
+                element.innerHTML = '↓ Снижается';
+            } else {
+                element.className = 'badge bg-info';
+                element.innerHTML = '→ Стабильно';
+            }
+        }
+
+        // Обновить рекомендации
+        function updateRecommendations(recommendations) {
+            const container = document.getElementById('recommendationsContainer');
+            let html = '';
+
+            if (recommendations.alerts && recommendations.alerts.length > 0) {
+                recommendations.alerts.forEach(alert => {
+                    const bgClass = alert.level === 'CRITICAL' ? 'alert-danger' : 'alert-warning';
+                    html += `<div class="alert ${bgClass} small mb-2">${alert.message}</div>`;
+                });
+            }
+
+            if (recommendations.for_visitors && recommendations.for_visitors.length > 0) {
+                html += '<div class="alert alert-info small"><i class="fas fa-user me-1"></i>';
+                html += recommendations.for_visitors[0] + '</div>';
+            }
+
+            if (recommendations.for_management && recommendations.for_management.length > 0) {
+                html += '<div class="alert alert-warning small"><i class="fas fa-cogs me-1"></i>';
+                html += '<strong>Управлению:</strong><ul class="mb-0">';
+                recommendations.for_management.forEach(rec => {
+                    html += `<li>${rec}</li>`;
+                });
+                html += '</ul></div>';
+            }
+
+            if (!html) {
+                html = '<div class="text-center text-muted py-2"><i class="fas fa-check-circle text-success"></i> Все в порядке</div>';
+            }
+
+            container.innerHTML = html;
+        }
+
+        // Обновить рисковые зоны
+        function updateRiskZones(data) {
+            const container = document.getElementById('riskZonesContainer');
+
+            if (data.status !== 'success' || !data.risk_zones || data.risk_zones.length === 0) {
+                container.innerHTML = '<div class="text-center text-muted py-2"><i class="fas fa-check-circle text-success"></i> Нет рисковых зон</div>';
+                return;
+            }
+
+            let html = '';
+            data.risk_zones.forEach((zone, index) => {
+                const statusColor = {
+                    'LOW': 'success',
+                    'MEDIUM': 'info',
+                    'HIGH': 'warning',
+                    'CRITICAL': 'danger'
+                }[zone.status] || 'secondary';
+
+                html += `
+                    <div class="alert alert-${statusColor} small mb-2">
+                        <strong>Зона ${index + 1}</strong><br>
+                        <i class="fas fa-exclamation-circle"></i> Статус: ${zone.status}<br>
+                        Интенсивность: ${zone.intensity.toFixed(1)}<br>
+                        Загруженность: ${(zone.congestion_level * 100).toFixed(0)}%
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // Расширить обновление статуса для включения НИКС
+        const originalUpdateStatus = updateStatus;
+        updateStatus = async function() {
+            await originalUpdateStatus();
+            updateNiksHeatmap();
+            updateNiksData();
+        };
+
+        // Запустить обновление НИКС каждые 5 секунд
+        setInterval(updateNiksData, 5000);
+        setInterval(updateNiksHeatmap, 3000);
+    </script>
+</body>
+</html>

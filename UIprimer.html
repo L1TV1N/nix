@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width,initial-scale=1" name="viewport"/>
+<title>НИКС — Презентационный прототип (с эффектами)</title>
+<meta content="НИКС — Нейроинтеллектуальная Карта Потоков. Презентационный прототип с анимациями, сканером, псевдо-3D тепловой картой и AI подсказками." name="description"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&amp;display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --bg: #07121a;
+    --panel: linear-gradient(180deg,#07121a,#041018);
+    --card: rgba(255,255,255,0.02);
+    --muted: #9aa3b2;
+    --accent: #ffb84d;
+    --accent2: #4dd1ff;
+    --white: #f5f7f9;
+    --glass: rgba(255,255,255,0.02);
+    --radius: 12px;
+    font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#031018,#07121a);color:var(--white);-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+
+  .topbar{position:sticky;top:0;z-index:1600;background:transparent;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.02);backdrop-filter:blur(6px)}
+  .wrap{max-width:1500px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:12px}
+  .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#4dd1ff,#7bdcff,#ffd24d);display:flex;align-items:center;justify-content:center;font-weight:800;color:#071116}
+  .brand h1{margin:0;font-size:18px}
+  .brand .tag{font-size:12px;color:var(--muted)}
+
+  .top-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .btn{border:1px solid rgba(255,255,255,0.04);background:transparent;padding:9px 12px;border-radius:10px;color:var(--white);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+  .btn.primary{background:linear-gradient(90deg,var(--accent2),#7bdcff);box-shadow:0 8px 30px rgba(77,166,255,0.06)}
+  .btn.positive{background:linear-gradient(90deg,var(--accent),#ff9a60);box-shadow:0 8px 30px rgba(255,160,80,0.06)}
+  .muted{color:var(--muted);font-size:13px}
+
+  .container{max-width:1500px;margin:18px auto;padding:0 18px}
+  .grid{display:grid;grid-template-columns:320px 1fr 420px;gap:20px;align-items:start}
+  @media (max-width:1200px){ .grid{ grid-template-columns: 1fr 1fr;} .right-col{display:none} }
+  @media (max-width:900px){ .grid{ grid-template-columns: 1fr; } .sidebar{order:2} .main{order:1} }
+
+  .card{background:var(--card);padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 8px 24px rgba(2,6,23,0.5)}
+  .title{font-weight:800;font-size:16px;margin-bottom:8px}
+  .small-muted{font-size:12px;color:var(--muted)}
+  .list{display:flex;flex-direction:column;gap:8px}
+  .object-item{padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));cursor:pointer;border:1px solid rgba(255,255,255,0.02);display:flex;justify-content:space-between;align-items:center;transition:transform .18s ease, box-shadow .18s ease}
+  .object-item:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(0,0,0,0.45)}
+  .object-item.active{box-shadow:inset 0 0 0 1px rgba(255,255,255,0.03);background:linear-gradient(90deg, rgba(77,166,255,0.03), rgba(255,184,77,0.02));}
+
+  .sidebar .param{margin-bottom:12px}
+  .input, select{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--white);outline:none}
+  .range{width:100%}
+  .badge{background:rgba(0,0,0,0.32);padding:6px 8px;border-radius:10px;font-weight:700}
+
+  .main .header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px}
+  .main h2{margin:0;font-size:22px}
+  .subtitle{color:var(--muted);margin-top:6px;font-size:13px}
+  .map-card{min-height:520px;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));border:1px solid rgba(255,255,255,0.03)}
+
+  .map-viewport{position:relative;flex:1;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#031025,#05121a);display:flex;align-items:center;justify-content:center;min-height:420px}
+  .floor-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:auto;transition:filter .35s ease}
+  canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none}
+  .map-legend{position:absolute;left:14px;bottom:14px;padding:10px;border-radius:12px;background:rgba(0,0,0,0.42);font-size:13px}
+  .map-stats{position:absolute;right:14px;bottom:14px;padding:10px;border-radius:12px;background:rgba(0,0,0,0.42);font-size:13px;text-align:right}
+  .tooltip{position:fixed;padding:8px 12px;border-radius:8px;background:rgba(2,6,23,0.9);font-size:13px;color:#fff;pointer-events:none;transform:translate(-50%,-120%);white-space:nowrap;z-index:2200;box-shadow:0 6px 20px rgba(0,0,0,0.55)}
+
+  .zoom-controls{display:flex;gap:6px;align-items:center}
+  .small-ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:6px 8px;border-radius:8px}
+
+  .right-col .title{font-size:16px;font-weight:800}
+  .zone-list{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;padding-right:6px}
+  .zone-item{padding:12px;border-radius:12px;background:rgba(255,255,255,0.01);display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+  .zone-item.active{background:linear-gradient(90deg, rgba(77,166,255,0.06), rgba(255,184,77,0.02));box-shadow:inset 0 0 0 1px rgba(255,255,255,0.03)}
+  .ai-card{padding:12px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));border:1px solid rgba(255,255,255,0.03)}
+
+  .timeline{padding:10px;margin-top:8px}
+  .footer-note{font-size:13px;color:var(--muted);text-align:center;margin-top:26px;padding-bottom:40px}
+
+  /* subtle night-transition helper */
+  .night-mode .topbar, .night-mode .card { filter: brightness(.95) hue-rotate(-8deg); transition: filter .6s ease }
+  .scanner { position:absolute; left:-40%; top:-40%; width:60%; height:180%; pointer-events:none; mix-blend-mode:overlay; opacity:0.06; transform:rotate(-18deg); transition:opacity .25s linear }
+  .glow { filter: drop-shadow(0 8px 28px rgba(255,184,77,0.08)); }
+
+@media (max-width: 1200px) {
+  .map-viewport {
+    width: 100% !important;
+    height: auto !important;
+    position: relative;
+  }
+}
+
+/* =========================
+   NIKS Design Shell (scoped)
+   Does NOT touch map logic
+   ========================= */
+.topbar{ display:none !important; }
+
+body{
+  background:
+    radial-gradient(1100px 680px at 20% 10%, rgba(55,167,255,.18), transparent 55%),
+    radial-gradient(900px 650px at 80% 30%, rgba(93,211,158,.12), transparent 55%),
+    radial-gradient(1100px 820px at 50% 110%, rgba(55,167,255,.08), transparent 60%),
+    linear-gradient(180deg, #0B0B0C, #0F1113 52%, #071521) !important;
+}
+
+/* Background grid (different class: nixd-grid to avoid conflicts) */
+.nixd-grid{
+  position:fixed; inset:0; pointer-events:none; z-index:0;
+  opacity:.22;
+  background:
+    linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+  background-size: 80px 80px;
+  mask-image: radial-gradient(70% 60% at 50% 20%, black, transparent 70%);
+}
+
+/* Shell header */
+.nixd-header{
+  position:sticky; top:0; z-index:50;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: rgba(11,11,12,.55);
+  border-bottom:1px solid rgba(255,255,255,.10);
+}
+.nixd-nav{
+  max-width: 1200px;
+  margin:0 auto;
+  padding: 12px 16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.nixd-brand{ display:flex; align-items:center; gap:10px; user-select:none; }
+.nixd-logo{
+  width:34px; height:34px; border-radius:12px;
+  background:
+    radial-gradient(14px 14px at 30% 30%, rgba(255,255,255,.70), transparent 60%),
+    linear-gradient(135deg, rgba(55,167,255,.85), rgba(93,211,158,.70));
+  box-shadow: 0 18px 40px rgba(55,167,255,.20);
+}
+.nixd-brand b{ letter-spacing:.18em; font-size:13px; }
+.nixd-brand span{ color:rgba(255,255,255,.62); font-size:12px; margin-left:10px; }
+.nixd-actions{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.nixd-btn{
+  appearance:none;
+  border:1px solid rgba(255,255,255,.12);
+  background: rgba(0,0,0,.24);
+  color:rgba(255,255,255,.92);
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-weight:650;
+  font-size:12px;
+  cursor:pointer;
+  transition: transform .12s cubic-bezier(.2,.8,.2,1), background .35s cubic-bezier(.2,.8,.2,1), border-color .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s cubic-bezier(.2,.8,.2,1);
+  white-space:nowrap;
+}
+.nixd-btn:hover{ background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); box-shadow: 0 16px 40px rgba(0,0,0,.25); }
+.nixd-btn:active{ transform: translateY(1px); }
+.nixd-btn.primary{
+  border-color: rgba(55,167,255,.35);
+  background: linear-gradient(135deg, rgba(55,167,255,.34), rgba(93,211,158,.18));
+  box-shadow: 0 18px 55px rgba(55,167,255,.15);
+}
+
+/* Hero */
+.nixd-wrap{ position:relative; z-index:1; max-width:1200px; margin:0 auto; padding: 18px 16px 8px; display:flex; flex-direction:column; gap:18px; }
+.nixd-hero{
+  display:grid;
+  grid-template-columns: 1.1fr .9fr;
+  gap:16px;
+  align-items:stretch;
+}
+.nixd-card{
+  border:1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.05);
+  border-radius: 22px;
+  box-shadow: 0 22px 70px rgba(0,0,0,.56);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  overflow:hidden;
+}
+.nixd-hero-left{ padding:26px 24px 22px; }
+.nixd-eyebrow{
+  display:inline-flex; gap:8px; align-items:center;
+  padding:7px 10px;
+  border:1px solid rgba(255,255,255,.12);
+  border-radius:999px;
+  background: rgba(0,0,0,.18);
+  color:rgba(255,255,255,.78);
+  font-size:12px;
+}
+.nixd-dot{ width:8px; height:8px; border-radius:999px; background: rgba(93,211,158,.9); box-shadow: 0 0 0 6px rgba(93,211,158,.12); }
+.nixd-h1{ margin:14px 0 10px; font-size: 44px; line-height: 1.02; letter-spacing: -0.02em; color:rgba(255,255,255,.92); }
+.nixd-lead{ margin:0; color:rgba(255,255,255,.74); max-width: 56ch; font-size: 14px; line-height:1.55; }
+.nixd-hero-actions{ margin-top:18px; display:flex; gap:10px; flex-wrap:wrap; }
+.nixd-note{ color:rgba(255,255,255,.60); font-size:12px; line-height:1.45; margin:10px 0 0; }
+
+.nixd-hero-right{ padding:18px; display:flex; flex-direction:column; gap:12px; justify-content:space-between; }
+.nixd-stat-row{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+.nixd-stat{ border:1px solid rgba(255,255,255,.12); background: rgba(0,0,0,.22); border-radius: 18px; padding:14px; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+.nixd-stat .k{ font-size:11px; color:rgba(255,255,255,.62); text-transform:uppercase; letter-spacing:.12em; }
+.nixd-stat .v{ margin-top:7px; font-size:20px; font-weight:800; }
+.nixd-stat .s{ margin-top:3px; font-size:12px; color:rgba(255,255,255,.65); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace; }
+.nixd-glass-note{ border:1px solid rgba(255,255,255,.12); background: linear-gradient(135deg, rgba(55,167,255,.12), rgba(93,211,158,.08)); border-radius: 18px; padding:14px; color:rgba(255,255,255,.78); box-shadow: 0 12px 40px rgba(0,0,0,.45); font-size:12.5px; line-height:1.45; }
+
+/* Ensure main prototype container is above background */
+.container[role="main"]{ position:relative; z-index:1; }
+
+/* Mobile */
+@media (max-width: 1050px){
+  .nixd-hero{ grid-template-columns: 1fr; }
+  .nixd-h1{ font-size: 36px; }
+}
+@media (max-width: 560px){
+  .nixd-h1{ font-size: 32px; }
+  .nixd-actions{ gap:8px; }
+}
+
+
+/* =========================
+   FIX PACK (safe)
+   ========================= */
+/* Stable viewport size so canvases don't render in a corner */
+.map-viewport{
+  height: min(72vh, 720px) !important;
+  min-height: 520px !important;
+  width: 100% !important;
+}
+.map-viewport canvas{ width:100% !important; height:100% !important; }
+
+/* Remove bottom-left multicolor legend (if present in markup) */
+#legendBox, .legendBox, .legend-gradient, .legend-gradient-box, .legend{
+  display:none !important;
+}
+
+/* Remove timeline / blue graph */
+.timeline, #timelineCanvas, canvas#timelineCanvas{
+  display:none !important;
+}
+
+/* Make our custom buttons always clickable above overlays */
+#nixStartSim, #nixdShowDemo, #nixdAutoDemo, #nixdConnect, #nixdPilot, #nixdCopyPilot, #nixdSendPilot{
+  position: relative !important;
+  z-index: 999 !important;
+  pointer-events: auto !important;
+}
+.nixd-grid{ pointer-events:none !important; }
+
+
+/* === Button tap / send animation === */
+#nixdSendPilot{
+  transition: transform .12s cubic-bezier(.2,.8,.2,1), box-shadow .35s cubic-bezier(.2,.8,.2,1), background .35s cubic-bezier(.2,.8,.2,1), border-color .35s cubic-bezier(.2,.8,.2,1);
+}
+#nixdSendPilot:active{ transform: translateY(1px) scale(.99); }
+#nixdSendPilot.nix-sent{
+  border-color: rgba(93,211,158,.55) !important;
+  background: linear-gradient(135deg, rgba(93,211,158,.30), rgba(55,167,255,.14)) !important;
+  box-shadow: 0 18px 55px rgba(93,211,158,.18) !important;
+  animation: nixPulse .55s cubic-bezier(.2,.9,.2,1) 1;
+}
+@keyframes nixPulse{
+  0%{ transform: translateY(0) scale(1); filter:saturate(1); }
+  45%{ transform: translateY(-1px) scale(1.03); filter:saturate(1.15); }
+  100%{ transform: translateY(0) scale(1); filter:saturate(1); }
+}
+
+
+/* =========================
+   Mobile optimization (STRONG / scoped)
+   ========================= */
+@media (max-width: 720px){
+  .nixd-nav{ padding: 10px 12px !important; }
+  .nixd-actions{ width:100% !important; justify-content:flex-end !important; }
+  .nixd-brand span{ display:none !important; }
+  .nixd-wrap{ padding: 14px 12px 6px !important; }
+  .nixd-hero{ grid-template-columns: 1fr !important; }
+  .nixd-hero-left{ padding: 18px 16px !important; }
+  .nixd-hero-right{ padding: 14px !important; }
+  .nixd-h1{ font-size: 30px !important; }
+  .nixd-stat-row{ grid-template-columns: 1fr !important; }
+  .nixd-card{ border-radius: 18px !important; }
+  .nixd-btn{ padding: 10px 12px !important; }
+}
+
+@media (max-width: 600px){
+  /* ========= Prototype map layout ========= */
+  .container[role="main"]{ padding:12px !important; }
+  .container[role="main"] .grid{
+    display:flex !important;
+    flex-direction:column !important;
+    gap:12px !important;
+  }
+  .container[role="main"] .sidebar,
+  .container[role="main"] .main,
+  .container[role="main"] .right-col{
+    width:100% !important;
+    max-width:none !important;
+    min-width:0 !important;
+  }
+  .container[role="main"] .map-card{ padding:10px !important; border-radius:14px !important; }
+  .container[role="main"] .map-viewport{
+    height: 56vh !important;
+    min-height: 420px !important;
+    border-radius: 14px !important;
+  }
+  .container[role="main"] .map-topbar,
+  .container[role="main"] .map-controls{
+    flex-wrap:wrap !important;
+    gap:8px !important;
+  }
+  .container[role="main"] .btn{ padding:10px 12px !important; }
+  .container[role="main"] .object-item{ padding:10px !important; }
+  .container[role="main"] select,
+  .container[role="main"] .input{ width:100% !important; }
+  .container[role="main"] .zoom-controls{ right:10px !important; bottom:10px !important; }
+  /* reduce heavy shadows for perf */
+  .container[role="main"] .card{ box-shadow:none !important; }
+}
+
+/* pilot form: force single column on small screens (even if inline style exists) */
+@media (max-width: 520px){
+  #pilot textarea{ min-height: 110px !important; }
+  #pilot .nixd-card{ padding:14px !important; }
+  #pilot .nixd-card > div[style]{ display:block !important; }
+  #pilot .nixd-card > div[style] > div{ width:100% !important; }
+}
+
+/* iOS touch behaviour on canvas */
+.container[role="main"] .map-viewport{ touch-action: manipulation; }
+
+</style>
+</head>
+<body>
+
+<div class="nixd-grid" aria-hidden="true"></div>
+
+<header class="nixd-header">
+  <div class="nixd-nav">
+    <div class="nixd-brand" aria-label="НИКС">
+      <div class="nixd-logo" aria-hidden="true"></div>
+      <div>
+        <b>НИКС</b>
+        <span>Прогноз и мониторинг загруженности</span>
+      </div>
+    </div>
+    <div class="nixd-actions">
+      <button class="nixd-btn" id="nixdShowDemo">Показать демо</button>
+      <button class="nixd-btn primary" id="nixdPilot">Запросить пилотный запуск</button>
+    </div>
+  </div>
+</header>
+
+<section class="nixd-wrap" id="nixdTop">
+  <div class="nixd-hero">
+    <div class="nixd-card nixd-hero-left">
+      <div class="nixd-eyebrow"><span class="nixd-dot"></span><span>MVP‑демо • Реальное время • Анонимно</span></div>
+      <div class="nixd-h1">Узнайте загруженность<br>без толп</div>
+      <p class="nixd-lead">
+        НИКС показывает текущую и прогнозную загруженность помещений: тепловая карта, зоны риска,
+        симуляция потоков и рекомендации для охраны/администрации — без персональных данных.
+      </p>
+      <div class="nixd-hero-actions">
+        <button class="nixd-btn primary" id="nixdAutoDemo">Авто‑демо</button>
+        <button class="nixd-btn" id="nixdConnect">Подключить объект</button>
+      </div>
+      <p class="nixd-note">Демо использует имитацию данных: ни камеры, ни реальные люди не нужны.</p>
+    </div>
+
+    <div class="nixd-card nixd-hero-right">
+      <div class="nixd-stat-row">
+        <div class="nixd-stat">
+          <div class="k">Сигнал</div>
+          <div class="v" id="nixdSignal">стабильный</div>
+          <div class="s">обновление каждые ~0.8с</div>
+        </div>
+        <div class="nixd-stat">
+          <div class="k">Точность прогноза</div>
+          <div class="v">±7%</div>
+          <div class="s">в демо — имитация</div>
+        </div>
+      </div>
+      <div class="nixd-glass-note">
+        <b>Что вы увидите:</b><br>
+        1) зоны с подсветкой по нагрузке<br>
+        2) «тепловые пятна» и точки потока<br>
+        3) выбор объекта/помещения и зон (спорттовары/фудкорт и т.д.)<br>
+        4) симуляцию, шаги и экспорт
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Topbar -->
+<div class="topbar" role="banner">
+<div class="wrap">
+<div aria-hidden="" class="brand">
+<div class="logo">НИКС</div>
+<div>
+<h1 style="margin:0;font-size:18px">НИКС</h1>
+<div class="tag muted">Нейроинтеллектуальная Карта Потоков</div>
+</div>
+</div>
+<div aria-label="Действия" class="top-actions" role="toolbar">
+<div class="muted">demo@team.nix</div>
+<button class="btn" id="btnExportCSV">Экспорт CSV</button>
+<button class="btn" id="btnExportPNG">Скачать PNG</button>
+<button class="btn primary" id="btnStart">Старт симуляции</button>
+</div>
+</div>
+</div>
+<!-- Main container -->
+<div class="container" role="main">
+<div class="grid">
+<!-- Sidebar -->
+<aside aria-label="Панель настроек" class="sidebar card">
+<div class="title">Объекты</div>
+<div class="section">
+<div class="list" id="objectList" role="list"></div>
+</div>
+<div class="title">Параметры</div>
+<div class="param">
+<label class="small-muted" for="presetSelect">Тип тепловой карты</label>
+<select class="input" id="presetSelect">
+<option value="classic">Классическая</option>
+<option value="cool">Холодная</option>
+<option value="mono">Монохром</option>
+<option value="night">Ночная</option>
+</select>
+</div>
+<div class="param">
+<label class="small-muted" for="density">Плотность (точек)</label>
+<input class="range" id="density" max="240" min="8" type="range" value="90"/>
+<div class="small-muted">Плотность: <span id="densityVal">90</span></div>
+</div>
+<div class="param">
+<label class="small-muted" for="blur">Размытие (радиус)</label>
+<input class="range" id="blur" max="180" min="6" type="range" value="44"/>
+<div class="small-muted">Размытие: <span id="blurVal">44</span></div>
+</div>
+<div class="param">
+<label class="small-muted" for="timeShift">Временной сдвиг (мин)</label>
+<input class="range" id="timeShift" max="240" min="-120" type="range" value="0"/>
+<div class="small-muted">Сдвиг: <span id="timeShiftVal">0</span> мин</div>
+</div>
+<div style="display:flex;gap:8px;margin-top:10px">
+<button class="btn" id="btnStep">Шаг</button>
+<button class="btn" id="btnReset">Сброс</button>
+<button class="btn" id="btnScan">SCAN</button>
+</div>
+<div style="margin-top:12px">
+<label class="small-muted">Режим</label>
+<div style="display:flex;gap:8px;margin-top:8px">
+<button class="btn" id="btnTheme">Ночь</button>
+<button class="btn" id="btnSave">Сохранить пресет</button>
+</div>
+</div>
+<div class="small-muted" style="margin-top:14px">Версия v1.2 — эффекты включены (оптимизированный режим).</div>
+</aside>
+<!-- Main -->
+<section class="main">
+<div class="header">
+<div>
+<h2>Карта объекта — Тепловая визуализация</h2>
+<div class="subtitle">Премиальный стиль: мягкие анимации, оптимизированные эффекты, AI-подсказки.</div>
+</div>
+<div class="map-controls">
+<div class="badge" id="currentObjectLabel">ТРЦ ГОРИЗОНТ</div>
+<div class="small-muted">Сим: <span id="simTime">0</span> мин</div>
+</div>
+</div>
+<div class="map-card card">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div style="display:flex;gap:10px;align-items:center">
+<label class="small-muted">Объект</label>
+<select class="input" id="miniObjectSelect"></select>
+<label class="small-muted">Помещение</label>
+<select class="input" id="miniZoneSelect"><option value="">Все зоны</option></select>
+</div>
+<div style="display:flex;gap:8px;align-items:center">
+<button class="btn" id="btnTogglePoints">Точки</button>
+<button class="btn" id="btnToggleHeat">Тепловая</button>
+<button class="btn primary" id="nixStartSim">Старт симуляции</button>
+<div class="zoom-controls">
+<button class="small-ghost" id="zoomOut">−</button>
+<div class="badge" id="zoomLabel">100%</div>
+<button class="small-ghost" id="zoomIn">+</button>
+<button class="small-ghost" id="resetView">⤢</button>
+</div>
+<button class="btn" id="btnCenterView">Центр</button>
+</div>
+</div>
+<div class="map-viewport" id="mapViewport" role="application">
+<svg aria-hidden="" class="floor-svg" id="floorSVG" preserveaspectratio="xMidYMid meet" viewbox="0 0 960 720" xmlns="http://www.w3.org/2000/svg">
+<rect fill="transparent" height="720" width="960"></rect>
+<g id="zones" transform="translate(60,40) scale(1)">
+<rect class="zone" fill="rgba(255,255,255,0.02)" height="260" id="z-1" rx="10" stroke="rgba(255,255,255,0.03)" width="360" x="0" y="0"></rect>
+<rect class="zone" fill="rgba(255,255,255,0.02)" height="260" id="z-2" rx="10" stroke="rgba(255,255,255,0.03)" width="420" x="380" y="0"></rect>
+<rect class="zone" fill="rgba(255,255,255,0.02)" height="380" id="z-3" rx="10" stroke="rgba(255,255,255,0.03)" width="250" x="0" y="280"></rect>
+<rect class="zone" fill="rgba(255,255,255,0.02)" height="200" id="z-4" rx="10" stroke="rgba(255,255,255,0.03)" width="480" x="270" y="280"></rect>
+<rect class="zone" fill="rgba(255,255,255,0.02)" height="380" id="z-5" rx="10" stroke="rgba(255,255,255,0.03)" width="140" x="760" y="280"></rect>
+<rect class="zone" fill="rgba(255,255,255,0.02)" height="40" id="z-6" rx="6" stroke="rgba(255,255,255,0.03)" width="900" x="0" y="680"></rect>
+</g>
+<g transform="translate(60,40)">
+<rect fill="none" height="708" rx="14" stroke="rgba(255,255,255,0.03)" stroke-width="2" width="908" x="-8" y="-8"></rect>
+</g>
+</svg>
+<!-- canvases -->
+<canvas aria-hidden="" id="rawCanvas"></canvas>
+<canvas aria-hidden="" id="heatCanvas"></canvas>
+<canvas aria-hidden="" id="pointsCanvas"></canvas>
+<canvas aria-hidden="" id="effectsCanvas"></canvas>
+<canvas aria-hidden="" id="dimCanvas"></canvas>
+<!-- scanner overlay -->
+<svg aria-hidden="" class="scanner" id="scannerSVG" preserveaspectratio="none" viewbox="0 0 100 200">
+<defs>
+<lineargradient id="scanGrad" x1="0" x2="1" y1="0" y2="1">
+<stop offset="0" stop-color="#fff" stop-opacity="0.06"></stop>
+<stop offset="0.5" stop-color="#fff" stop-opacity="0.12"></stop>
+<stop offset="1" stop-color="#fff" stop-opacity="0.06"></stop>
+</lineargradient>
+</defs>
+<rect fill="url(#scanGrad)" height="200" width="100" x="0" y="0"></rect>
+</svg>
+<div aria-hidden="" class="map-legend" id="legendBox">
+<div style="font-weight:800">Легенда</div>
+<div class="small-muted">Интенсивность</div>
+<div id="legendGradient" style="height:10px;border-radius:6px;overflow:hidden;margin-top:8px"></div>
+<div style="margin-top:8px;font-size:12px;color:var(--muted)"><span id="legendMin">низкая</span> • <span id="legendMax">высокая</span></div>
+</div>
+<div aria-hidden="" class="map-stats" id="mapStats">
+<div class="small-muted">Загрузка: <span id="mapLoad">—%</span></div>
+<div class="small-muted">Прогноз: <span id="mapForecast">—</span></div>
+</div>
+<div class="tooltip" id="tooltip" style="display:none"></div>
+</div>
+</div>
+</section>
+<!-- Right column -->
+<aside class="right-col card">
+<div class="title">Зоны</div>
+<div class="section">
+<div class="muted-small">Список зон</div>
+<div class="zone-list" id="zoneList" role="list"></div>
+</div>
+<div class="section" style="margin-top:12px">
+<div class="title">ИИ — рекомендации</div>
+<div class="ai-card" id="aiCard">
+<div class="muted-small" id="aiOutput">Запустите симуляцию для рекомендаций.</div>
+</div>
+</div>
+<div class="section" style="margin-top:12px">
+<div class="title">Временная шкала</div>
+<div class="timeline"><canvas aria-hidden="" height="100" id="timelineCanvas" width="340"></canvas></div>
+</div>
+</aside>
+</div>
+<div class="footer-note">Space — старт/пауза. ArrowRight — шаг. r — сброс. Все данные — имитация.</div>
+</div>
+<script>
+/* =========================
+   МОДУЛЬ: Конфигурация
+   ========================= */
+const OBJECTS = [
+  { id:'gorizont', name:'ТРЦ ГОРИЗОНТ',
+    zones: ['Женская одежда','Спорттовары','Кинотеатр','Фудкорт','Службы','Коридор'] },
+  { id:'mega', name:'ТЦ МЕГА', zones: ['Вход','Атриум','Северная галерея','Южная галерея','Паркинг','Лестницы'] },
+  { id:'megamag', name:'ТЦ МЕГМАГ', zones: ['Главная','Промо','Кинотеатр','Склад','Коридор','Переход'] },
+  { id:'vokzal', name:'Ж/Д ВОКЗАЛ', zones: ['Платформа 1','Зал ожидания','Кассы','Кафе','Выход','Переход'] },
+  { id:'platov', name:'АЭРОПОРТ ПЛАТОВ', zones: ['Check-in','Security','Гейты','Duty Free','Arrivals','Транзит'] }
+];
+
+const el = (id)=>document.getElementById(id);
+const objectListEl = el('objectList');
+const objectSelect = el('miniObjectSelect');
+const miniZoneSelect = el('miniZoneSelect');
+const presetSelect = el('presetSelect');
+const densityEl = el('density');
+const blurEl = el('blur');
+const timeShiftEl = el('timeShift');
+const densityVal = el('densityVal');
+const blurVal = el('blurVal');
+const timeShiftVal = el('timeShiftVal');
+
+const floorSVG = el('floorSVG');
+const rawCanvas = el('rawCanvas');
+const heatCanvas = el('heatCanvas');
+const pointsCanvas = el('pointsCanvas');
+const effectsCanvas = el('effectsCanvas');
+const dimCanvas = el('dimCanvas');
+
+const btnStart = el('btnStart');
+const btnStep = el('btnStep');
+const btnReset = el('btnReset');
+const btnExportCSV = el('btnExportCSV');
+const btnExportPNG = el('btnExportPNG');
+const btnTogglePoints = el('btnTogglePoints');
+const btnToggleHeat = el('btnToggleHeat');
+const btnCenterView = el('btnCenterView');
+const btnScan = el('btnScan');
+const btnTheme = el('btnTheme');
+
+const zoomInBtn = el('zoomIn');
+const zoomOutBtn = el('zoomOut');
+const zoomLabel = el('zoomLabel');
+const resetViewBtn = el('resetView');
+
+const mapLoad = el('mapLoad');
+const mapForecast = el('mapForecast');
+const aiOutput = el('aiOutput');
+const zoneListEl = el('zoneList');
+const currentObjectLabel = el('currentObjectLabel');
+const simTimeLabel = el('simTime');
+const timelineCanvas = el('timelineCanvas');
+const tooltip = el('tooltip');
+const legendGradient = el('legendGradient');
+const scannerSVG = el('scannerSVG');
+
+let rawCtx, heatCtx, pointsCtx, effectsCtx, dimCtx;
+let dpr = Math.max(1, window.devicePixelRatio || 1);
+
+/* State */
+let currentObject = OBJECTS[0];
+let zonesMeta = [];
+let selectedZoneId = null;
+let simRunning = false;
+let simInterval = null;
+let simTime = 0;
+let timelineData = [];
+let showPoints = true;
+let showHeat = true;
+let resizeToken = 0;
+let lastRenderHash = 0;
+let view = { tx:60, ty:40, scale: 1.0 };
+
+/* Performance / optimization settings */
+const OPT = {
+  maxFPS: 45,
+  particleBudget: 120, // base density scaling
+  enable3D: true,
+  lowQualityBlur: false,
+  scannerSpeed: 8000 // ms for a pass
+};
+
+/* Utility */
+function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+function rand(min,max){ return min + Math.random()*(max-min); }
+
+/* =========================
+   Цвета и карты
+   ========================= */
+function blend(a,b,t){
+  return [ Math.round(a[0] + (b[0]-a[0])*t), Math.round(a[1] + (b[1]-a[1])*t), Math.round(a[2] + (b[2]-a[2])*t) ];
+}
+function colorForValue(v, preset){
+  v = clamp(v,0,1);
+  if(preset === 'classic'){
+    if(v < 0.5){
+      const t = v/0.5;
+      return blend([45,209,138], [255,210,77], t);
+    } else {
+      const t = (v-0.5)/0.5;
+      return blend([255,210,77], [255,60,60], t);
+    }
+  } else if(preset === 'cool'){
+    if(v < 0.5){
+      const t = v/0.5;
+      return blend([20,20,160],[0,160,230],t);
+    } else {
+      const t = (v-0.5)/0.5;
+      return blend([0,160,230],[45,209,138],t);
+    }
+  } else if(preset === 'mono'){
+    const g = Math.round(255 * v);
+    return [g,g,g];
+  } else if(preset === 'night'){
+    if(v < 0.6){
+      const t = v/0.6;
+      return blend([12,12,40],[120,40,200],t);
+    } else {
+      const t = (v-0.6)/0.4;
+      return blend([120,40,200],[255,40,140],t);
+    }
+  }
+  return [255,0,0];
+}
+
+/* =========================
+   CANVAS sizing & DPR
+   ========================= */
+function resizeAllCanvases(){
+  resizeToken++;
+  const token = resizeToken;
+  const viewport = document.getElementById('mapViewport');
+  const rect = viewport.getBoundingClientRect();
+  const cssW = Math.max(220, Math.round(rect.width));
+  const cssH = Math.max(220, Math.round(rect.height));
+  dpr = Math.max(1, window.devicePixelRatio || 1);
+
+  [rawCanvas, heatCanvas, pointsCanvas, effectsCanvas, dimCanvas].forEach(canvas=>{
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  });
+
+  rawCtx = rawCanvas.getContext('2d');
+  heatCtx = heatCanvas.getContext('2d');
+  pointsCtx = pointsCanvas.getContext('2d');
+  effectsCtx = effectsCanvas.getContext('2d');
+  dimCtx = dimCanvas.getContext('2d');
+
+  // slightly delay heavy redraw
+  setTimeout(()=>{
+    if(token !== resizeToken) return;
+    updateZoneCanvasCoordinates();
+    drawImmediate();
+    renderLegend();
+  }, 80);
+}
+
+const debouncedResize = (()=>{ let t=null; return ()=>{ clearTimeout(t); t=setTimeout(()=> resizeAllCanvases(), 120);}; })();
+window.addEventListener('resize', debouncedResize);
+
+/* =========================
+   Zones metadata
+   ========================= */
+function buildZonesMeta(){
+  zonesMeta = [];
+  const svgZones = document.querySelectorAll('#zones .zone');
+  svgZones.forEach((svgEl, idx) => {
+    const bbox = svgEl.getBBox();
+    const centerSVG = { x: bbox.x + bbox.width/2, y: bbox.y + bbox.height/2 };
+    const label = (currentObject.zones && currentObject.zones[idx]) ? currentObject.zones[idx] : `Зона ${idx+1}`;
+    const z = {
+      id: svgEl.id,
+      label,
+      svgEl,
+      svgBBox: bbox,
+      centerSVG,
+      centerCanvas: {x:0,y:0},
+      canvasBBox: {x:0,y:0,width:0,height:0},
+      count: Math.round(30 + Math.random()*70),
+      history: []
+    };
+    zonesMeta.push(z);
+    svgEl.style.cursor = 'pointer';
+    svgEl.removeEventListener('click', svgClickHandler);
+    svgEl.addEventListener('click', svgClickHandler);
+  });
+  updateZoneCanvasCoordinates();
+}
+
+function svgClickHandler(ev){
+  ev.stopPropagation();
+  const el = ev.currentTarget;
+  if(!el) return;
+  selectZone(el.id);
+}
+
+function svgPointToClient(svgX, svgY){
+  const pt = floorSVG.createSVGPoint();
+  pt.x = svgX; pt.y = svgY;
+  const ctm = floorSVG.getScreenCTM();
+  const sp = pt.matrixTransform(ctm);
+  return {x: sp.x, y: sp.y};
+}
+function clientToCanvasLocal(clientX, clientY, canvasEl){
+  const rect = canvasEl.getBoundingClientRect();
+  return { x: (clientX - rect.left), y: (clientY - rect.top) };
+}
+function svgToCanvas(svgX, svgY, canvasEl){
+  const sp = svgPointToClient(svgX, svgY);
+  return clientToCanvasLocal(sp.x, sp.y, canvasEl);
+}
+
+function updateZoneCanvasCoordinates(){
+  if(!rawCanvas) return;
+  zonesMeta.forEach(z=>{
+    const tl = svgToCanvas(z.svgBBox.x, z.svgBBox.y, rawCanvas);
+    const br = svgToCanvas(z.svgBBox.x + z.svgBBox.width, z.svgBBox.y + z.svgBBox.height, rawCanvas);
+    z.canvasBBox = {
+      x: Math.round(tl.x),
+      y: Math.round(tl.y),
+      width: Math.max(1, Math.round(br.x - tl.x)),
+      height: Math.max(1, Math.round(br.y - tl.y))
+    };
+    const c = svgToCanvas(z.centerSVG.x, z.centerSVG.y, rawCanvas);
+    z.centerCanvas = { x: Math.round(c.x), y: Math.round(c.y) };
+  });
+}
+
+/* =========================
+   UI population & bindings
+   ========================= */
+function populateUI(){
+  objectListEl.innerHTML = '';
+  objectSelect.innerHTML = '';
+  miniZoneSelect.innerHTML = '<option value="">Все зоны</option>';
+
+  OBJECTS.forEach((o, idx) => {
+    const div = document.createElement('div');
+    div.className = 'object-item' + (idx===0 ? ' active' : '');
+    div.setAttribute('role','listitem');
+    div.innerHTML = `<div style="font-weight:800">${o.name}</div><div class="small-muted">${o.zones.length} зон</div>`;
+    div.addEventListener('click', ()=> selectObject(o.id));
+    objectListEl.appendChild(div);
+
+    const opt = document.createElement('option'); opt.value = o.id; opt.textContent = o.name;
+    objectSelect.appendChild(opt);
+  });
+
+  selectObject(OBJECTS[0].id);
+
+  densityVal.textContent = densityEl.value;
+  blurVal.textContent = blurEl.value;
+  timeShiftVal.textContent = timeShiftEl.value;
+
+  densityEl.addEventListener('input', ()=>{ densityVal.textContent = densityEl.value; draw(); });
+  blurEl.addEventListener('input', ()=>{ blurVal.textContent = blurEl.value; draw(); });
+  timeShiftEl.addEventListener('input', ()=>{ timeShiftVal.textContent = timeShiftEl.value; });
+
+  presetSelect.addEventListener('change', ()=> { renderLegend(); drawImmediate(); });
+  objectSelect.addEventListener('change', ()=> { selectObject(objectSelect.value); });
+
+  btnStart.addEventListener('click', ()=> { if(simRunning) stopSim(); else startSim(); });
+  btnStep.addEventListener('click', ()=> stepSimulation(1));
+  btnReset.addEventListener('click', ()=> resetSimulation());
+  btnTogglePoints.addEventListener('click', ()=> { showPoints = !showPoints; btnTogglePoints.classList.toggle('active'); draw(); });
+  btnToggleHeat.addEventListener('click', ()=> { showHeat = !showHeat; btnToggleHeat.classList.toggle('active'); draw(); });
+  btnCenterView.addEventListener('click', ()=> centerView());
+  btnScan.addEventListener('click', ()=> triggerScannerPass());
+  btnTheme.addEventListener('click', ()=> toggleNightMode());
+
+  btnExportCSV.addEventListener('click', ()=> exportCSV());
+  btnExportPNG.addEventListener('click', ()=> exportPNG());
+
+  zoomInBtn.addEventListener('click', ()=> { view.scale = clamp(view.scale * 1.18, 0.6, 2.4); updateZonesTransform(); updateZoomLabel(); });
+  zoomOutBtn.addEventListener('click', ()=> { view.scale = clamp(view.scale / 1.18, 0.6, 2.4); updateZonesTransform(); updateZoomLabel(); });
+  resetViewBtn.addEventListener('click', ()=> { view = {tx:60, ty:40, scale:1.0}; updateZonesTransform(); updateZoomLabel(); });
+
+  miniZoneSelect.addEventListener('change', ()=> {
+    const val = miniZoneSelect.value;
+    if(val) selectZone(val); else deselectZone();
+  });
+}
+
+function updateZoomLabel(){ zoomLabel.textContent = Math.round(view.scale*100) + '%'; }
+
+/* =========================
+   Select / object handling
+   ========================= */
+function selectObject(id){
+  const obj = OBJECTS.find(x=>x.id===id) || OBJECTS[0];
+  currentObject = obj;
+  document.querySelectorAll('.object-item').forEach(el=>{
+    el.classList.toggle('active', el.textContent.includes(obj.name));
+  });
+  objectSelect.value = obj.id;
+  currentObjectLabel.textContent = obj.name;
+  buildZonesMeta();
+  rebuildRightZoneList();
+  resetSimulation();
+  draw();
+}
+
+function rebuildRightZoneList(){
+  zoneListEl.innerHTML = '';
+  zonesMeta.forEach(z=>{
+    const div = document.createElement('div');
+    div.className = 'zone-item';
+    div.id = 'list-' + z.id;
+    div.innerHTML = `<div style="font-weight:700">${z.label}</div><div class="small-muted" id="count-${z.id}">${z.count} чел</div>`;
+    div.addEventListener('click', ()=> selectZone(z.id));
+    zoneListEl.appendChild(div);
+    const o = document.createElement('option'); o.value = z.id; o.text = z.label;
+    miniZoneSelect.appendChild(o);
+  });
+}
+
+function selectZone(id){
+  selectedZoneId = id;
+  document.querySelectorAll('#zones .zone').forEach(el=> el.style.stroke='rgba(255,255,255,0.03)');
+  const sel = document.getElementById(id);
+  if(sel) sel.style.stroke = 'rgba(255,210,77,0.95)';
+  document.querySelectorAll('.zone-item').forEach(el=> el.classList.remove('active'));
+  const li = document.getElementById('list-' + id);
+  if(li) li.classList.add('active');
+  miniZoneSelect.value = id || '';
+  draw();
+}
+
+function deselectZone(){
+  selectedZoneId = null;
+  document.querySelectorAll('#zones .zone').forEach(el=> el.style.stroke='rgba(255,255,255,0.03)');
+  document.querySelectorAll('.zone-item').forEach(el=> el.classList.remove('active'));
+  miniZoneSelect.value = '';
+  draw();
+}
+
+floorSVG.addEventListener('click', (ev)=>{
+  if(ev.target && ev.target.classList && ev.target.classList.contains('zone')) return;
+  deselectZone();
+});
+
+/* =========================
+   Rendering pipeline
+   ========================= */
+
+/* Generate synthetic points, but as clustered groups */
+function generatePoints(){
+  const pts = [];
+  const density = Math.round(Number(densityEl.value || 90) / 90 * OPT.particleBudget);
+  if(selectedZoneId){
+    const z = zonesMeta.find(x=>x.id===selectedZoneId);
+    if(!z) return pts;
+    const clusters = Math.max(1, Math.round(density/12));
+    for(let c=0;c<clusters;c++){
+      const cx = z.centerCanvas.x + rand(-z.canvasBBox.width*0.2, z.canvasBBox.width*0.2);
+      const cy = z.centerCanvas.y + rand(-z.canvasBBox.height*0.2, z.canvasBBox.height*0.2);
+      const nodes = Math.max(6, Math.round(density / clusters));
+      for(let i=0;i<nodes;i++){
+        const angle = Math.random()*Math.PI*2;
+        const radius = Math.abs(Math.random()) * Math.max(6, Math.min(z.canvasBBox.width, z.canvasBBox.height)/3);
+        const x = cx + Math.cos(angle)*radius* Math.random();
+        const y = cy + Math.sin(angle)*radius* Math.random();
+        const intensity = clamp((z.count / 260) + Math.random()*0.18, 0.02, 1);
+        pts.push({x,y,intensity,zone: z.id});
+      }
+    }
+  } else {
+    zonesMeta.forEach(z=>{
+      const clusters = Math.max(1, Math.round(density/14));
+      for(let c=0;c<clusters;c++){
+        const cx = z.centerCanvas.x + rand(-z.canvasBBox.width*0.2, z.canvasBBox.width*0.2);
+        const cy = z.centerCanvas.y + rand(-z.canvasBBox.height*0.2, z.canvasBBox.height*0.2);
+        const nodes = Math.max(3, Math.round(density / (clusters*zonesMeta.length)*1.6));
+        for(let i=0;i<nodes;i++){
+          const angle = Math.random()*Math.PI*2;
+          const radius = Math.abs(Math.random()) * Math.max(6, Math.min(z.canvasBBox.width, z.canvasBBox.height)/3);
+          const x = cx + Math.cos(angle)*radius* Math.random();
+          const y = cy + Math.sin(angle)*radius* Math.random();
+          const intensity = clamp((z.count / 320) + Math.random()*0.14, 0.01, 1);
+          pts.push({x,y,intensity,zone: z.id});
+        }
+      }
+    });
+  }
+  return pts;
+}
+
+/* Render raw intensity into rawCanvas */
+function renderRawIntensity(pts){
+  const cssW = rawCanvas.width / dpr;
+  const cssH = rawCanvas.height / dpr;
+  rawCtx.clearRect(0,0,cssW, cssH);
+
+  // draw points with radial gradients (optimized: batch by intensity)
+  for(let i=0;i<pts.length;i++){
+    const p = pts[i];
+    const r = Math.max(8, Math.min(70, (Number(blurEl.value||44))));
+    const g = rawCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    const a = clamp(p.intensity, 0.02, 0.96);
+    g.addColorStop(0, `rgba(255,255,255,${a})`);
+    g.addColorStop(1, `rgba(255,255,255,0)`);
+    rawCtx.fillStyle = g;
+    rawCtx.beginPath();
+    rawCtx.arc(p.x, p.y, r, 0, Math.PI*2);
+    rawCtx.fill();
+  }
+
+  // lightweight blur fallback (resize trick) if blur large but device limited
+  if(Number(blurEl.value) > 60 && !OPT.lowQualityBlur){
+    const tmp = document.createElement('canvas');
+    const tmpW = Math.max(1, Math.round(cssW * 0.48));
+    const tmpH = Math.max(1, Math.round(cssH * 0.48));
+    tmp.width = tmpW; tmp.height = tmpH;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(rawCanvas, 0, 0, tmpW, tmpH);
+    rawCtx.clearRect(0,0,cssW, cssH);
+    rawCtx.drawImage(tmp, 0, 0, cssW, cssH);
+  }
+}
+
+/* Colorize raw -> heat */
+function colorizeToHeat(){
+  const cssW = Math.round(rawCanvas.width / dpr);
+  const cssH = Math.round(rawCanvas.height / dpr);
+  let imgData;
+  try {
+    imgData = rawCtx.getImageData(0, 0, cssW, cssH);
+  } catch(e){
+    // security or too-large; clear and exit
+    heatCtx.clearRect(0,0, heatCanvas.width/dpr, heatCanvas.height/dpr);
+    return;
+  }
+  const data = imgData.data;
+  const out = heatCtx.createImageData(imgData.width, imgData.height);
+  const preset = presetSelect.value;
+
+  for(let i=0, n=data.length; i<n; i+=4){
+    const a = data[i+3] / 255;
+    if(a < 0.01){
+      out.data[i+3] = 0; continue;
+    }
+    const col = colorForValue(a, preset);
+    out.data[i]   = col[0];
+    out.data[i+1] = col[1];
+    out.data[i+2] = col[2];
+    out.data[i+3] = Math.round(255 * Math.min(1, a * 0.9));
+  }
+
+  heatCtx.clearRect(0,0, heatCanvas.width/dpr, heatCanvas.height/dpr);
+  if(selectedZoneId){
+    const z = zonesMeta.find(x=>x.id===selectedZoneId);
+    if(z && z.canvasBBox){
+      heatCtx.save();
+      heatCtx.beginPath();
+      heatCtx.rect(z.canvasBBox.x, z.canvasBBox.y, z.canvasBBox.width, z.canvasBBox.height);
+      heatCtx.clip();
+      heatCtx.putImageData(out, 0, 0);
+      heatCtx.restore();
+    } else {
+      heatCtx.putImageData(out, 0, 0);
+    }
+  } else {
+    heatCtx.putImageData(out, 0, 0);
+  }
+
+  heatCtx.globalCompositeOperation = 'lighter';
+  heatCtx.globalAlpha = 0.18;
+  heatCtx.fillStyle = 'rgba(255,255,255,0.02)';
+  const cssCanvasW = heatCanvas.width / dpr;
+  const cssCanvasH = heatCanvas.height / dpr;
+  heatCtx.fillRect(0,0,cssCanvasW, cssCanvasH);
+  heatCtx.globalCompositeOperation = 'source-over';
+  heatCtx.globalAlpha = 1;
+}
+
+/* Render moving clusters / points and pseudo-3D */
+const pointParticles = [];
+function renderPointsAndClusters(){
+  const cssW = pointsCanvas.width / dpr;
+  const cssH = pointsCanvas.height / dpr;
+  pointsCtx.clearRect(0,0,cssW, cssH);
+
+  // center markers + pseudo-3D glow
+  zonesMeta.forEach(z=>{
+    const r = Math.max(6, Math.min(28, Math.log(1+z.count) * 5));
+    const color = z.count > 140 ? 'rgba(255,60,60,0.96)' : (z.count > 70 ? 'rgba(255,210,77,0.96)' : 'rgba(45,209,138,0.96)');
+    if(showPoints){
+      // base circle
+      pointsCtx.beginPath();
+      pointsCtx.fillStyle = color;
+      pointsCtx.strokeStyle = 'rgba(0,0,0,0.28)';
+      pointsCtx.lineWidth = 2;
+      pointsCtx.arc(z.centerCanvas.x, z.centerCanvas.y, r, 0, Math.PI*2);
+      pointsCtx.fill();
+      pointsCtx.stroke();
+
+      // label
+      pointsCtx.font = '700 12px Inter, Arial';
+      pointsCtx.fillStyle = 'rgba(255,255,255,0.95)';
+      pointsCtx.textAlign = 'center';
+      pointsCtx.fillText(`${z.count} чел`, z.centerCanvas.x, z.centerCanvas.y - r - 8);
+
+      // gentle 3D bump: draw lighter top rim
+      if(OPT.enable3D){
+        const grd = pointsCtx.createRadialGradient(z.centerCanvas.x - r*0.3, z.centerCanvas.y - r*0.6, 1, z.centerCanvas.x, z.centerCanvas.y, r*1.4);
+        grd.addColorStop(0, 'rgba(255,255,255,0.05)');
+        grd.addColorStop(1, 'rgba(255,255,255,0)');
+        pointsCtx.fillStyle = grd;
+        pointsCtx.beginPath();
+        pointsCtx.arc(z.centerCanvas.x, z.centerCanvas.y, r*1.2, 0, Math.PI*2);
+        pointsCtx.fill();
+      }
+    }
+
+    // highlight selected
+    if(selectedZoneId === z.id){
+      pointsCtx.beginPath();
+      pointsCtx.strokeStyle = 'rgba(255,210,77,0.95)';
+      pointsCtx.lineWidth = 2;
+      pointsCtx.rect(z.canvasBBox.x+1, z.canvasBBox.y+1, z.canvasBBox.width-2, z.canvasBBox.height-2);
+      pointsCtx.stroke();
+    }
+  });
+
+  // particle simulation: small moving dots to imply flow
+  // keep particle count limited for performance
+  while(pointParticles.length < 90){
+    const z = zonesMeta[Math.floor(Math.random()*zonesMeta.length)];
+    const p = {
+      x: z.centerCanvas.x + rand(-z.canvasBBox.width*0.4, z.canvasBBox.width*0.4),
+      y: z.centerCanvas.y + rand(-z.canvasBBox.height*0.4, z.canvasBBox.height*0.4),
+      vx: rand(-0.4,0.4), vy: rand(-0.4,0.4),
+      life: rand(240,600),
+      zone: z.id,
+      size: rand(1.2,2.6)
+    };
+    pointParticles.push(p);
+  }
+  // update + draw
+  for(let i=pointParticles.length-1;i>=0;i--){
+    const p = pointParticles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.life--;
+    if(p.life <= 0){ pointParticles.splice(i,1); continue; }
+    // fade near edges
+    pointsCtx.beginPath();
+    pointsCtx.fillStyle = 'rgba(255,255,255,0.8)';
+    pointsCtx.globalAlpha = 0.9 * (p.life/600);
+    pointsCtx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    pointsCtx.fill();
+    pointsCtx.globalAlpha = 1;
+  }
+}
+
+/* Dim overlay for selected zone focus */
+function renderDimOverlay(){
+  const cssW = dimCanvas.width / dpr;
+  const cssH = dimCanvas.height / dpr;
+  dimCtx.clearRect(0,0,cssW, cssH);
+  if(selectedZoneId){
+    const z = zonesMeta.find(x=>x.id===selectedZoneId);
+    if(!z) return;
+    dimCtx.fillStyle = 'rgba(0,0,0,0.48)';
+    dimCtx.fillRect(0,0,cssW,cssH);
+    dimCtx.clearRect(z.canvasBBox.x, z.canvasBBox.y, z.canvasBBox.width, z.canvasBBox.height);
+    dimCtx.beginPath();
+    dimCtx.strokeStyle = 'rgba(255,210,77,0.95)';
+    dimCtx.lineWidth = 2;
+    dimCtx.rect(z.canvasBBox.x+1, z.canvasBBox.y+1, z.canvasBBox.width-2, z.canvasBBox.height-2);
+    dimCtx.stroke();
+  } else {
+    // subtle vignette to add depth
+    const g = dimCtx.createLinearGradient(0,0,0,dimCanvas.height/dpr);
+    g.addColorStop(0,'rgba(0,0,0,0.02)');
+    g.addColorStop(1,'rgba(0,0,0,0.04)');
+    dimCtx.fillStyle = g;
+    dimCtx.fillRect(0,0,dimCanvas.width/dpr, dimCanvas.height/dpr);
+  }
+}
+
+/* Draw timeline */
+function drawTimeline(){
+  const ctx = timelineCanvas.getContext('2d');
+  const w = timelineCanvas.width;
+  const h = timelineCanvas.height;
+  ctx.clearRect(0,0,w,h);
+  if(timelineData.length < 2) return;
+  const vals = timelineData.map(d=>d.v);
+  const minV = Math.min(...vals);
+  const maxV = Math.max(...vals);
+  const range = Math.max(1, maxV - minV);
+  ctx.beginPath();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(77,166,255,0.95)';
+  for(let i=0;i<vals.length;i++){
+    const x = Math.round((i/(vals.length-1)) * (w-10)) + 5;
+    const y = Math.round(h - ((vals[i]-minV)/range) * (h-10) - 5);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.lineTo(w-5, h-5); ctx.lineTo(5,h-5); ctx.closePath();
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = 'rgba(77,166,255,0.95)';
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+/* Master draw (optimized with simple change detection) */
+let lastTick = 0;
+function drawLoop(now){
+  // throttle to OPT.maxFPS
+  if(now - lastTick < (1000 / OPT.maxFPS)){
+    requestAnimationFrame(drawLoop); return;
+  }
+  lastTick = now;
+
+  // compute hash simple
+  let hash = 0;
+  for(const z of zonesMeta) hash = ((hash<<5)-hash) + (z.count|0);
+  hash = ((hash<<5)-hash) + Number(densityEl.value);
+  hash = ((hash<<5)-hash) + Number(blurEl.value);
+  hash = ((hash<<5)-hash) + (selectedZoneId ? selectedZoneId.length : 0);
+  if(hash === lastRenderHash){ requestAnimationFrame(drawLoop); return; }
+  lastRenderHash = hash;
+
+  const pts = generatePoints();
+  if(showHeat){
+    renderRawIntensity(pts);
+    colorizeToHeat();
+  } else {
+    heatCtx.clearRect(0,0,heatCanvas.width/dpr, heatCanvas.height/dpr);
+    rawCtx.clearRect(0,0,rawCanvas.width/dpr, rawCanvas.height/dpr);
+  }
+  if(showPoints) renderPointsAndClusters(); else pointsCtx.clearRect(0,0,pointsCanvas.width/dpr, pointsCanvas.height/dpr);
+  renderDimOverlay();
+  drawTimeline();
+
+  requestAnimationFrame(drawLoop);
+}
+function drawImmediate(){
+  // force immediate draw (one shot)
+  lastRenderHash = 0;
+  requestAnimationFrame(drawLoop);
+}
+function draw(){ requestAnimationFrame(drawLoop); }
+
+/* =========================
+   Simulation & AI
+   ========================= */
+function stepSimulation(deltaMinutes=1){
+  simTime += deltaMinutes;
+  simTimeLabel.textContent = simTime;
+  const shiftFactor = 1 + (Number(timeShiftEl.value) / 60) * 0.28;
+
+  zonesMeta.forEach((z,i)=>{
+    const base = 1 + (i * 0.04) + Math.sin(simTime/20 + i)*0.12;
+    const noise = (Math.random() - 0.5) * 0.35;
+    let delta = Math.round((Math.random()*12 - 6) * base * shiftFactor + noise * 8);
+    if(Math.random() < 0.035) delta += Math.round(12 * Math.random());
+    z.count = Math.max(0, z.count + delta);
+    z.count = Math.min(900, z.count);
+    z.history.push({t: simTime, v: z.count});
+    if(z.history.length > 300) z.history.shift();
+  });
+
+  const total = zonesMeta.reduce((s,z)=>s+z.count,0);
+  timelineData.push({t: simTime, v: total});
+  if(timelineData.length > 240) timelineData.shift();
+
+  if(Math.random() < 0.38) generateAIRecommendations();
+
+  // occasionally trigger a predictive flash for contest drama
+  if(Math.random() < 0.12){
+    const z = zonesMeta[Math.floor(Math.random()*zonesMeta.length)];
+    triggerPredictiveFlash(z.id);
+  }
+
+  draw();
+}
+
+function startSim(){
+  if(simRunning) return;
+  simRunning = true;
+  btnStart.classList.add('positive'); btnStart.textContent = 'Пауза симуляции';
+  simInterval = setInterval(()=> stepSimulation(1), 900);
+}
+function stopSim(){
+  simRunning = false;
+  btnStart.classList.remove('positive'); btnStart.textContent = 'Старт симуляции';
+  if(simInterval){ clearInterval(simInterval); simInterval = null; }
+}
+function resetSimulation(){
+  simTime = 0; simTimeLabel.textContent = simTime;
+  timelineData = [];
+  zonesMeta.forEach((z,i)=>{
+    z.count = Math.max(5, Math.round(30 + Math.random()*120 + i*8));
+    z.history = [{t:0, v: z.count}];
+  });
+  drawImmediate();
+}
+
+/* =========================
+   AI recommendations (explanatory)
+   ========================= */
+function generateAIRecommendations(){
+  const hottest = zonesMeta.slice().sort((a,b)=>b.count-a.count)[0];
+  const avg = Math.round(zonesMeta.reduce((s,z)=>s+z.count,0)/Math.max(1,zonesMeta.length));
+  const recs = [];
+  if(hottest.count > avg * 1.6 && hottest.count > 90){
+    recs.push(`🔴 Горячая точка: <b>${hottest.label}</b> — ${hottest.count} чел. Рекомендация: открыть доп. кассы.`);
+  } else if(hottest.count > 180){
+    recs.push(`⚠️ Критическая нагрузка в <b>${hottest.label}</b>: ${hottest.count} чел. Действия: ограничить доступ.`);
+  } else {
+    recs.push(`✅ Нагрузка стабильна. Средняя: ${avg} чел.`);
+  }
+  // explanatory small hint
+  recs.push(`<i>Почему: модель оценила текущую скорость роста и плотность потоков — высокая концентрация точек в области.</i>`);
+  if(Math.random() > 0.7){
+    const z = zonesMeta[Math.floor(Math.random()*zonesMeta.length)];
+    recs.push(`Прогноз: через 10–30 мин возможен подъём в <b>${z.label}</b>. Подготовьте персонал.`);
+  }
+  aiOutput.innerHTML = recs.map(r=>`<div style="margin-bottom:8px">${r}</div>`).join('');
+}
+
+/* predictive flash (visual emphasis) */
+function triggerPredictiveFlash(zoneId){
+  const z = zonesMeta.find(x=>x.id===zoneId);
+  if(!z) return;
+  // create a quick golden ripple on effects canvas centered on the zone
+  const ctx = effectsCtx;
+  const t0 = performance.now();
+  const duration = 900;
+  const maxR = Math.max(z.canvasBBox.width, z.canvasBBox.height) * 1.2;
+  function frame(now){
+    const t = (now - t0) / duration;
+    if(t > 1) return;
+    ctx.clearRect(0,0,effectsCanvas.width/dpr, effectsCanvas.height/dpr);
+    ctx.beginPath();
+    ctx.strokeStyle = `rgba(255,200,90,${1 - t})`;
+    ctx.lineWidth = 6*(1 - t) + 1;
+    const r = maxR * t;
+    ctx.arc(z.centerCanvas.x, z.centerCanvas.y, r, 0, Math.PI*2);
+    ctx.stroke();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* predictive flash triggers visual + suggestion in AI panel */
+function triggerPredictiveFlashWithAI(zoneId){
+  triggerPredictiveFlash(zoneId);
+  const z = zonesMeta.find(x=>x.id===zoneId);
+  if(z) aiOutput.innerHTML = `<div><b>Прогнозный всплеск</b> в ${z.label}. Проверьте входы и персонал.</div>`;
+}
+
+/* =========================
+   Scanner overlay
+   ========================= */
+let scannerAnimating = false;
+function triggerScannerPass(){
+  if(scannerAnimating) return;
+  scannerAnimating = true;
+  const el = scannerSVG;
+  el.style.transition = `transform ${OPT.scannerSpeed}ms linear, opacity ${OPT.scannerSpeed/6}ms linear`;
+  el.style.opacity = '0.08';
+  el.style.transform = 'translateX(180%) rotate(-18deg)';
+  setTimeout(()=> {
+    el.style.opacity = '0.0';
+    el.style.transform = 'translateX(-40%) rotate(-18deg)';
+    scannerAnimating = false;
+  }, OPT.scannerSpeed);
+}
+
+/* =========================
+   Predictive mini flash when heavy load */
+function triggerPredictiveFlashByLoad(){
+  const highs = zonesMeta.filter(z=>z.count > 180);
+  if(highs.length >= 2){
+    // flash entire map border
+    const ctx = effectsCtx;
+    const t0 = performance.now();
+    const duration = 900;
+    function frame(now){
+      const t = (now - t0) / duration;
+      if(t > 1){ effectsCtx.clearRect(0,0,effectsCanvas.width/dpr,effectsCanvas.height/dpr); return; }
+      effectsCtx.clearRect(0,0,effectsCanvas.width/dpr,effectsCanvas.height/dpr);
+      effectsCtx.strokeStyle = `rgba(255,80,80,${1 - t})`;
+      effectsCtx.lineWidth = 8*(1 - t);
+      effectsCtx.strokeRect(6,6, effectsCanvas.width/dpr-12, effectsCanvas.height/dpr-12);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+}
+
+/* =========================
+   Tooltip and interactions
+   ========================= */
+function showTooltipAt(clientX, clientY, html){
+  tooltip.style.left = clientX + 'px';
+  tooltip.style.top = clientY + 'px';
+  tooltip.innerHTML = html;
+  tooltip.style.display = 'block';
+}
+function hideTooltip(){ tooltip.style.display = 'none'; }
+
+function onSvgMouseMove(ev){
+  const elAt = document.elementFromPoint(ev.clientX, ev.clientY);
+  if(elAt && elAt.classList && elAt.classList.contains('zone')){
+    const z = zonesMeta.find(x=>x.id === elAt.id);
+    if(z){
+      showTooltipAt(ev.clientX, ev.clientY - 8, `<strong>${z.label}</strong><div class="small-muted">${z.count} чел</div><div class="small-muted" style="font-size:11px">Риск: ${estimateRisk(z)}%</div>`);
+    }
+  } else {
+    hideTooltip();
+  }
+}
+floorSVG.addEventListener('mousemove', onSvgMouseMove);
+floorSVG.addEventListener('mouseleave', ()=> { hideTooltip(); });
+
+function estimateRisk(z){
+  const base = z.count / 220;
+  const recent = z.history.length ? (z.history[z.history.length-1].v - z.history[0].v) : 0;
+  const risk = Math.round(clamp(base*100 + recent*0.08, 1, 98));
+  return risk;
+}
+
+/* =========================
+   Export
+   ========================= */
+function exportCSV(){
+  let csv = 'zone,label,count\n';
+  zonesMeta.forEach(z=> csv += `${z.id},"${z.label}",${z.count}\n`);
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${currentObject.id || currentObject.name}_snapshot.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  window.URL.revokeObjectURL(url);
+}
+
+function exportPNG(){
+  const cssW = Math.round(rawCanvas.width / dpr);
+  const cssH = Math.round(rawCanvas.height / dpr);
+  const tmp = document.createElement('canvas');
+  tmp.width = cssW; tmp.height = cssH;
+  const tctx = tmp.getContext('2d');
+  if(showHeat) tctx.drawImage(heatCanvas,0,0,cssW,cssH);
+  if(showPoints) tctx.drawImage(pointsCanvas,0,0,cssW,cssH);
+  tctx.drawImage(effectsCanvas,0,0,cssW,cssH);
+  tctx.drawImage(dimCanvas,0,0,cssW,cssH);
+
+  tmp.toBlob(function(blob){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${currentObject.id || currentObject.name}_map.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    window.URL.revokeObjectURL(url);
+  }, 'image/png');
+}
+
+/* =========================
+   Pan & zoom interactions
+   ========================= */
+let isPanning = false, panStart = null;
+floorSVG.addEventListener('pointerdown', (ev)=>{
+  if(ev.target && ev.target.classList && ev.target.classList.contains('zone')) return;
+  isPanning = true;
+  panStart = {x: ev.clientX, y: ev.clientY, tx: view.tx, ty: view.ty};
+  floorSVG.setPointerCapture(ev.pointerId);
+});
+floorSVG.addEventListener('pointermove', (ev)=>{
+  if(!isPanning || !panStart) return;
+  const dx = ev.clientX - panStart.x;
+  const dy = ev.clientY - panStart.y;
+  view.tx = panStart.tx + dx;
+  view.ty = panStart.ty + dy;
+  updateZonesTransform();
+});
+floorSVG.addEventListener('pointerup', (ev)=> { if(isPanning){ isPanning=false; panStart=null; } });
+floorSVG.addEventListener('pointercancel', ()=> { isPanning=false; panStart=null; });
+
+function updateZonesTransform(){
+  const g = document.getElementById('zones');
+  if(!g) return;
+  g.setAttribute('transform', `translate(${view.tx},${view.ty}) scale(${view.scale})`);
+  updateZoneCanvasCoordinates();
+}
+
+/* =========================
+   Legend
+   ========================= */
+function renderLegend(){
+  const w = 220, h = 10;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  for(let i=0;i<w;i++){
+    const v = i / (w-1);
+    const col = colorForValue(v, presetSelect.value);
+    ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+    ctx.fillRect(i,0,1,h);
+  }
+  legendGradient.innerHTML = '';
+  legendGradient.appendChild(c);
+}
+
+/* =========================
+   Misc utilities
+   ========================= */
+function centerView(){
+  const viewport = document.getElementById('mapViewport');
+  viewport.scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+/* =========================
+   Night mode
+   ========================= */
+let night = false;
+function toggleNightMode(){
+  night = !night;
+  document.body.classList.toggle('night-mode', night);
+  btnTheme.textContent = night ? 'День' : 'Ночь';
+  // subtle transition on SVG
+  floorSVG.style.filter = night ? 'brightness(.9) saturate(.9) hue-rotate(-12deg)' : 'none';
+}
+
+/* =========================
+   Small visual helpers
+   ========================= */
+function triggerPredictiveFlashOnHighLoad(){
+  const total = zonesMeta.reduce((s,z)=>s+z.count,0);
+  if(total > zonesMeta.length * 180){
+    triggerPredictiveFlashByLoad();
+  }
+}
+
+/* =========================
+   Init
+   ========================= */
+function init(){
+  populateUI();
+  buildZonesMeta();
+  rebuildRightZoneList();
+  resizeAllCanvases();
+  resetSimulation();
+  setTimeout(()=>{ updateZoneCanvasCoordinates(); drawImmediate(); renderLegend(); updateZoomLabel(); }, 160);
+
+  window.addEventListener('keydown', (ev)=>{
+    if(ev.code === 'Space'){ ev.preventDefault(); if(simRunning) stopSim(); else startSim(); }
+    if(ev.key === 'ArrowRight'){ stepSimulation(1); }
+    if(ev.key === 'r'){ resetSimulation(); }
+    if(ev.key === '+' || ev.key === '='){ view.scale = clamp(view.scale * 1.12, 0.6, 2.4); updateZonesTransform(); updateZoomLabel(); }
+    if(ev.key === '-') { view.scale = clamp(view.scale / 1.12, 0.6, 2.4); updateZonesTransform(); updateZoomLabel(); }
+  });
+
+  const rr = new ResizeObserver(debouncedResize);
+  rr.observe(document.getElementById('mapViewport'));
+
+  // initial scanner loop (gentle, optimized)
+  setInterval(()=> {
+    if(!simRunning) return;
+    // small chance to auto-scan
+    if(Math.random() < 0.12) triggerScannerPass();
+  }, 2200);
+
+  // run draw loop
+  requestAnimationFrame(drawLoop);
+}
+
+init();
+
+/* =========================
+   SAFE BUTTON BINDINGS
+   (do not touch prototype logic)
+   ========================= */
+(function(){
+  const byId = (id)=>document.getElementById(id);
+  const scrollTo = (el)=>{ try{ el?.scrollIntoView({behavior:'smooth', block:'start'}); }catch(e){} };
+
+  function bindOnce(el, events, handler){
+    if(!el || el.dataset.bound === '1') return;
+    el.dataset.bound = '1';
+    for(const ev of events){
+      el.addEventListener(ev, handler, {capture:true, passive:false});
+    }
+  }
+
+  // --- Map start simulation button ---
+  const nixStart = byId('nixStartSim');
+  const protoStart = byId('btnStart');
+  if(nixStart && protoStart){
+    const fireStart = (e)=>{
+      // trigger on release/click (no long-press needed)
+      try{ e.stopPropagation(); }catch(_){ }
+      const now = Date.now();
+      if(fireStart._t && now - fireStart._t < 180) return;
+      fireStart._t = now;
+      protoStart.click();
+    };
+    bindOnce(nixStart, ['click','pointerup','touchend'], fireStart);
+
+    // keep label synced with prototype button (Старт/Пауза)
+    const sync = ()=>{ nixStart.textContent = protoStart.textContent || 'Старт симуляции'; };
+    sync();
+    try{ new MutationObserver(sync).observe(protoStart, {childList:true, subtree:true, characterData:true}); }catch(e){}
+  }
+
+  // --- Header buttons ---
+  const main = document.querySelector('.container[role="main"]') || document.querySelector('.container');
+  bindOnce(byId('nixdShowDemo'), ['click','pointerup','touchend'], (e)=>{ try{ e.preventDefault(); e.stopPropagation(); }catch(_){ } scrollTo(main); protoStart?.click(); });
+
+  bindOnce(byId('nixdAutoDemo'), ['click','pointerup','touchend'], (e)=>{
+    try{ e.preventDefault(); e.stopPropagation(); }catch(_){ }
+    scrollTo(main);
+    byId('btnScan')?.click();
+    setTimeout(()=>protoStart?.click(), 60);
+  });
+
+  // IMPORTANT: "Подключить объект" must go to pilot section now
+  bindOnce(byId('nixdConnect'), ['click','pointerup','touchend'], (e)=>{
+    try{ e.preventDefault(); e.stopPropagation(); }catch(_){ }
+    const pilot = byId('pilot');
+    scrollTo(pilot);
+    setTimeout(()=>byId('nixdEmail')?.focus(), 220);
+  });
+
+  bindOnce(byId('nixdPilot'), ['click','pointerup','touchend'], (e)=>{
+    try{ e.preventDefault(); e.stopPropagation(); }catch(_){ }
+    scrollTo(byId('pilot'));
+  });
+
+  // --- Pilot "Send" (fake) ---
+  bindOnce(byId('nixdSendPilot'), ['click','pointerdown','touchstart'], (e)=>{
+    try{ e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation(); }catch(_){ }
+    const now = Date.now();
+    if(window.__nixSendT && now - window.__nixSendT < 220) return;
+    window.__nixSendT = now;
+    const note = byId('nixdPilotNote');
+    if(note){
+      note.textContent = 'Отправлено ✓ (демо без обратной связи)';
+      note.style.color = 'rgba(93,211,158,.9)';
+      const b = byId('nixdSendPilot');
+      if(b){ b.classList.add('nix-sent'); setTimeout(()=>b.classList.remove('nix-sent'), 650); }
+      setTimeout(()=>{ note.textContent = 'Все данные в демо — имитация.'; note.style.color=''; }, 2200);
+    }
+  });
+})();
+
+</script>
+
+<section class="nixd-wrap" id="pilot">
+  <div class="nixd-card" style="padding:18px">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end">
+      <div>
+        <div style="font-size:16px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.78)">Запросить пилот</div>
+        <div style="margin-top:8px;color:rgba(255,255,255,.68);font-size:13px;line-height:1.55;max-width:72ch">
+          Оставьте email — сформируем план пилота и список интеграций под ваш объект. Кнопка ниже не отправляет данные на сервер — только копирует текст заявки.
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="nixd-btn" id="nixdBackToMap">К карте</button>
+        <button class="nixd-btn primary" id="nixdCopyPilot">Скопировать заявку</button>
+<button class="nixd-btn" id="nixdSendPilot">Отправить</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px">
+      <div style="display:grid;gap:10px">
+        <input class="input" id="nixdEmail" type="email" placeholder="Email" autocomplete="email" />
+        <input class="input" id="nixdObj" type="text" placeholder="Объект (например: ТРЦ Горизонт)" />
+      </div>
+      <div>
+        <textarea class="input" id="nixdMsg" placeholder="Комментарий (зоны, интеграции, KPI)" style="min-height:110px;resize:vertical"></textarea>
+      </div>
+    </div>
+    <div class="muted" id="nixdPilotNote" style="margin-top:10px">Все данные в демо — имитация.</div>
+  </div>
+</section>
+
+</body>
+</html>

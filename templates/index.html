@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>НИКС — Мониторинг загруженности помещений</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg: #07121a;
+            --panel: linear-gradient(180deg, #07121a, #041018);
+            --card: rgba(255, 255, 255, 0.02);
+            --muted: #9aa3b2;
+            --accent: #ffb84d;
+            --accent2: #4dd1ff;
+            --white: #f5f7f9;
+            --glass: rgba(255, 255, 255, 0.02);
+            --radius: 12px;
+            font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+            background: 
+                radial-gradient(1100px 680px at 20% 10%, rgba(55, 167, 255, .18), transparent 55%),
+                radial-gradient(900px 650px at 80% 30%, rgba(93, 211, 158, .12), transparent 55%),
+                radial-gradient(1100px 820px at 50% 110%, rgba(55, 167, 255, .08), transparent 60%),
+                linear-gradient(180deg, #0B0B0C, #0F1113 52%, #071521);
+            color: var(--white);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        a { color: inherit; text-decoration: none; }
+
+        .nixd-grid {
+            position: fixed; inset: 0; pointer-events: none; z-index: 0;
+            opacity: .22;
+            background:
+                linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px);
+            background-size: 80px 80px;
+            mask-image: radial-gradient(70% 60% at 50% 20%, black, transparent 70%);
+        }
+
+        .nixd-header {
+            position: sticky; top: 0; z-index: 50;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            background: rgba(11, 11, 12, .55);
+            border-bottom: 1px solid rgba(255, 255, 255, .10);
+        }
+
+        .nixd-nav {
+            max-width: 1200px; margin: 0 auto; padding: 12px 16px;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+
+        .nixd-brand { display: flex; align-items: center; gap: 10px; user-select: none; }
+
+        .nixd-logo {
+            width: 34px; height: 34px; border-radius: 12px;
+            background:
+                radial-gradient(14px 14px at 30% 30%, rgba(255,255,255,.70), transparent 60%),
+                linear-gradient(135deg, rgba(55,167,255,.85), rgba(93,211,158,.70));
+            box-shadow: 0 18px 40px rgba(55,167,255,.20);
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 12px; color: rgba(11, 11, 12, .9);
+        }
+
+        .nixd-brand b { letter-spacing: .18em; font-size: 13px; }
+        .nixd-brand span { color: rgba(255,255,255,.62); font-size: 12px; margin-left: 10px; }
+
+        .nixd-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+        .nixd-btn {
+            appearance: none;
+            border: 1px solid rgba(255,255,255,.12);
+            background: rgba(0, 0, 0, .24);
+            color: rgba(255,255,255,.92);
+            border-radius: 999px;
+            padding: 10px 14px;
+            font-weight: 650;
+            font-size: 12px;
+            cursor: pointer;
+            transition: transform .12s cubic-bezier(.2,.8,.2,1), background .35s, border-color .35s, box-shadow .35s;
+            white-space: nowrap;
+        }
+
+        .nixd-btn:hover {
+            background: rgba(255,255,255,.08);
+            border-color: rgba(255,255,255,.18);
+            box-shadow: 0 16px 40px rgba(0,0,0,.25);
+        }
+
+        .nixd-btn:active { transform: translateY(1px); }
+
+        .nixd-btn.primary {
+            border-color: rgba(55,167,255,.35);
+            background: linear-gradient(135deg, rgba(55,167,255,.34), rgba(93,211,158,.18));
+            box-shadow: 0 18px 55px rgba(55,167,255,.15);
+        }
+
+        .nixd-wrap {
+            position: relative; z-index: 1;
+            max-width: 1200px; margin: 0 auto;
+            padding: 18px 16px 8px;
+            display: flex; flex-direction: column; gap: 18px;
+        }
+
+        .nixd-card {
+            border: 1px solid rgba(255,255,255,.12);
+            background: rgba(255,255,255,.05);
+            border-radius: 22px;
+            box-shadow: 0 22px 70px rgba(0,0,0,.56);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            overflow: hidden;
+        }
+
+        .nixd-card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid rgba(255,255,255,.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .nixd-card-header h2 {
+            margin: 0; font-size: 18px; font-weight: 700;
+        }
+
+        .nixd-card-body {
+            padding: 20px 24px;
+        }
+
+        .nixd-stat {
+            border: 1px solid rgba(255,255,255,.12);
+            background: rgba(0, 0, 0, .22);
+            border-radius: 18px;
+            padding: 14px;
+            box-shadow: 0 12px 40px rgba(0,0,0,.45);
+        }
+
+        .nixd-stat .k {
+            font-size: 11px;
+            color: rgba(255,255,255,.62);
+            text-transform: uppercase;
+            letter-spacing: .12em;
+        }
+
+        .nixd-stat .v {
+            margin-top: 7px;
+            font-size: 20px;
+            font-weight: 800;
+        }
+
+        .nixd-stat .s {
+            margin-top: 3px;
+            font-size: 12px;
+            color: rgba(255,255,255,.65);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, sans-serif;
+        }
+
+        .nix-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .nix-stat-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .heatmap-viewport {
+            position: relative;
+            width: 100%;
+            height: 420px;
+            border-radius: 18px;
+            background: linear-gradient(180deg, #031025, #05121a);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,.08);
+        }
+
+        .heatmap-viewport canvas {
+            position: absolute;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            display: block;
+        }
+
+        #heatmapImage {
+            position: absolute;
+            width: 100%; height: 100%;
+            background: linear-gradient(180deg, #031025, #05121a);
+            background-size: cover;
+            background-position: center;
+        }
+
+        .zone-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .zone-item {
+            padding: 16px;
+            border-radius: 14px;
+            background: rgba(255,255,255,.03);
+            border: 1px solid rgba(255,255,255,.08);
+            text-align: center;
+            transition: all .2s ease;
+        }
+
+        .zone-item:hover {
+            background: rgba(255,255,255,.06);
+            border-color: rgba(255,255,255,.12);
+            transform: translateY(-2px);
+        }
+
+        .zone-item .zone-label {
+            font-size: 12px;
+            color: rgba(255,255,255,.6);
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            margin-bottom: 6px;
+        }
+
+        .zone-item .zone-count {
+            font-size: 24px;
+            font-weight: 800;
+        }
+
+        .zone-item .zone-percent {
+            font-size: 11px;
+            color: rgba(255,255,255,.5);
+            margin-top: 4px;
+        }
+
+        .forecast-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+
+        .forecast-card {
+            padding: 16px;
+            border-radius: 14px;
+            background: linear-gradient(180deg, rgba(55,167,255,.08), rgba(93,211,158,.04));
+            border: 1px solid rgba(55,167,255,.15);
+            text-align: center;
+        }
+
+        .forecast-card .time {
+            font-size: 12px;
+            color: rgba(255,255,255,.6);
+            margin-bottom: 8px;
+        }
+
+        .forecast-card .value {
+            font-size: 28px;
+            font-weight: 800;
+            margin: 4px 0;
+        }
+
+        .forecast-card .trend {
+            font-size: 12px;
+            margin-top: 6px;
+            padding: 4px 8px;
+            border-radius: 8px;
+            display: inline-block;
+        }
+
+        .forecast-card .trend.up {
+            background: rgba(255, 100, 100, .2);
+            color: rgba(255, 150, 150, 1);
+        }
+
+        .forecast-card .trend.down {
+            background: rgba(100, 255, 100, .2);
+            color: rgba(150, 255, 150, 1);
+        }
+
+        .forecast-card .trend.stable {
+            background: rgba(150, 200, 255, .2);
+            color: rgba(200, 230, 255, 1);
+        }
+
+        .control-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .control-input, .control-select {
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,.12);
+            background: rgba(0, 0, 0, .22);
+            color: var(--white);
+            font-size: 13px;
+        }
+
+        .control-input:focus, .control-select:focus {
+            outline: none;
+            border-color: rgba(55,167,255,.35);
+            background: rgba(55,167,255,.08);
+        }
+
+        .control-btn {
+            padding: 10px 16px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,.12);
+            background: rgba(0, 0, 0, .24);
+            color: var(--white);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .2s ease;
+            white-space: nowrap;
+        }
+
+        .control-btn:hover {
+            background: rgba(255,255,255,.08);
+            border-color: rgba(255,255,255,.18);
+        }
+
+        .control-btn.active,
+        .control-btn.start {
+            border-color: rgba(55,167,255,.35);
+            background: linear-gradient(135deg, rgba(55,167,255,.34), rgba(93,211,158,.18));
+            box-shadow: 0 12px 30px rgba(55,167,255,.1);
+        }
+
+        .control-btn.stop {
+            border-color: rgba(255,100,100,.35);
+            background: linear-gradient(135deg, rgba(255,100,100,.2), rgba(255,150,150,.1));
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: rgba(255,255,255,.7);
+        }
+
+        .panel-content {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .recommendation-item {
+            padding: 12px;
+            border-radius: 10px;
+            background: rgba(255,255,255,.03);
+            border-left: 3px solid rgba(55,167,255,.3);
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .recommendation-item.warning {
+            border-left-color: rgba(255,184,77,.5);
+        }
+
+        .recommendation-item.danger {
+            border-left-color: rgba(255,100,100,.5);
+        }
+
+        .info-box {
+            padding: 14px;
+            border-radius: 12px;
+            background: rgba(55,167,255,.08);
+            border: 1px solid rgba(55,167,255,.2);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+
+        .info-box b { color: rgba(55,167,255,1); }
+
+        .risk-item {
+            padding: 12px;
+            border-radius: 10px;
+            background: rgba(255,100,100,.06);
+            border-left: 3px solid rgba(255,100,100,.4);
+            font-size: 13px;
+        }
+
+        .risk-item .risk-level {
+            font-size: 11px;
+            color: rgba(255,150,150,1);
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .video-container { display: none !important; }
+        #videoStream { display: none !important; }
+
+        @media (max-width: 1200px) {
+            .nix-grid { grid-template-columns: 1fr; }
+            .forecast-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 768px) {
+            .nixd-nav { padding: 10px 12px; }
+            .nixd-card { border-radius: 18px; }
+            .nixd-card-body { padding: 16px 12px; }
+            .nix-grid, .zone-grid, .forecast-grid { grid-template-columns: 1fr !important; }
+            .heatmap-viewport { height: 300px; }
+            .control-btn, .control-input, .control-select {
+                font-size: 12px; padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .nixd-wrap { padding: 12px 12px 6px; }
+            .nixd-nav { flex-direction: column; align-items: flex-start; }
+            .nixd-actions { width: 100%; justify-content: flex-start; }
+            .nixd-brand span { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="nixd-grid" aria-hidden="true"></div>
+
+    <header class="nixd-header">
+        <div class="nixd-nav">
+            <div class="nixd-brand">
+                <div class="nixd-logo">Н</div>
+                <div>
+                    <b>НИКС</b>
+                    <span>Мониторинг загруженности</span>
+                </div>
+            </div>
+            <div class="nixd-actions">
+                <button class="nixd-btn" onclick="resetStats()" title="Сбросить статистику">
+                    <i class="fas fa-redo"></i> Сброс
+                </button>
+                <button class="nixd-btn primary" id="startDetectionBtn" onclick="startDetection()" title="Запустить детекцию">
+                    <i class="fas fa-play"></i> Запуск
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="nixd-wrap">
+        <!-- Stats and Controls -->
+        <div class="nix-grid">
+            <div class="nixd-card">
+                <div class="nixd-card-body" style="display: flex; flex-direction: column; gap: 16px;">
+                    <div>
+                        <div class="panel-title">Статистика в реальном времени</div>
+                        <div class="nix-stat-row">
+                            <div class="nixd-stat">
+                                <div class="k">Текущих людей</div>
+                                <div class="v" id="peopleValue">0</div>
+                                <div class="s">обновление каждые ~0.8с</div>
+                            </div>
+                            <div class="nixd-stat">
+                                <div class="k">Максимум за сеанс</div>
+                                <div class="v" id="maxPeopleValue">0</div>
+                                <div class="s">пиковое значение</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="info-box">
+                        <b>Сеанс:</b><br>
+                        <span id="sessionTime">0</span> сек •
+                        <span id="fps">0</span> FPS •
+                        <span id="totalDetections">0</span> кадров
+                    </div>
+                </div>
+            </div>
+
+            <div class="nixd-card">
+                <div class="nixd-card-body" style="display: flex; flex-direction: column; gap: 12px;">
+                    <div class="panel-title">Управление</div>
+                    <div class="control-group">
+                        <label class="panel-title" style="margin: 0; font-size: 12px;">Камера:</label>
+                        <select class="control-select" id="cameraSelect" style="flex: 1;">
+                            {% for camera in camera_options %}
+                                <option value="{{ camera.id }}" {% if loop.first %}selected{% endif %}>
+                                    {{ camera.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="control-group">
+                        <button class="control-btn start" id="startBtn" onclick="startDetection()">
+                            <i class="fas fa-play"></i> Запуск
+                        </button>
+                        <button class="control-btn stop" id="stopBtn" onclick="stopDetection()" disabled>
+                            <i class="fas fa-stop"></i> Стоп
+                        </button>
+                        <button class="control-btn" onclick="saveSnapshot()">
+                            <i class="fas fa-camera"></i> Снимок
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Heatmap Section -->
+        <div class="nixd-card">
+            <div class="nixd-card-header">
+                <h2><i class="fas fa-fire" style="color: #ffb84d; margin-right: 8px;"></i>Интерактивная тепловая карта</h2>
+            </div>
+            <div class="nixd-card-body">
+                <div class="heatmap-viewport" id="heatmapContainer">
+                    <img id="heatmapImage" style="width: 100%; height: 100%; object-fit: cover; border-radius: 12px;" alt="Тепловая карта" />
+                </div>
+                <div class="nix-stat-row" style="margin-top: 16px;">
+                    <div class="nixd-stat">
+                        <div class="k">Загруженность</div>
+                        <div class="v" id="congestionValue">0%</div>
+                    </div>
+                    <div class="nixd-stat">
+                        <div class="k">Горячих точек</div>
+                        <div class="v" id="hotspotCount">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Zones and Forecast -->
+        <div class="nix-grid">
+            <div class="nixd-card">
+                <div class="nixd-card-header">
+                    <h2><i class="fas fa-th" style="color: #4dd1ff; margin-right: 8px;"></i>Распределение по зонам</h2>
+                </div>
+                <div class="nixd-card-body">
+                    <div class="zone-grid" id="zoneGrid">
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 1</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 2</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 3</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 4</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 5</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 6</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 7</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 8</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                        <div class="zone-item">
+                            <div class="zone-label">Зона 9</div>
+                            <div class="zone-count">0</div>
+                            <div class="zone-percent">0%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="nixd-card">
+                <div class="nixd-card-header">
+                    <h2><i class="fas fa-chart-line" style="color: #ffb84d; margin-right: 8px;"></i>Прогноз загруженности</h2>
+                </div>
+                <div class="nixd-card-body">
+                    <div class="forecast-grid">
+                        <div class="forecast-card">
+                            <div class="time">за 10 минут</div>
+                            <div class="value" id="forecast10">0</div>
+                            <div class="trend stable"><i class="fas fa-equals"></i> Стабильно</div>
+                        </div>
+                        <div class="forecast-card">
+                            <div class="time">за 30 минут</div>
+                            <div class="value" id="forecast30">0</div>
+                            <div class="trend stable"><i class="fas fa-equals"></i> Стабильно</div>
+                        </div>
+                        <div class="forecast-card">
+                            <div class="time">за 60 минут</div>
+                            <div class="value" id="forecast60">0</div>
+                            <div class="trend stable"><i class="fas fa-equals"></i> Стабильно</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recommendations and Risk Zones -->
+        <div class="nix-grid">
+            <div class="nixd-card">
+                <div class="nixd-card-header">
+                    <h2><i class="fas fa-lightbulb" style="color: #ffb84d; margin-right: 8px;"></i>Рекомендации</h2>
+                </div>
+                <div class="nixd-card-body">
+                    <div class="panel-content" id="recommendationsPanel">
+                        <div class="recommendation-item">
+                            Система готова к работе. Начните детекцию для получения рекомендаций.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="nixd-card">
+                <div class="nixd-card-header">
+                    <h2><i class="fas fa-exclamation-triangle" style="color: #ff6464; margin-right: 8px;"></i>Рисковые зоны</h2>
+                </div>
+                <div class="nixd-card-body">
+                    <div class="panel-content" id="riskZonesPanel">
+                        <div class="info-box" style="background: rgba(55,167,255,.08); border-color: rgba(55,167,255,.2);">
+                            <b>Риск не обнаружен</b><br>
+                            Текущая загруженность в норме.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart Section -->
+        <div class="nixd-card">
+            <div class="nixd-card-header">
+                <h2><i class="fas fa-chart-bar" style="color: #4dd1ff; margin-right: 8px;"></i>История обнаружений</h2>
+            </div>
+            <div class="nixd-card-body">
+                <canvas id="peopleChart" style="max-height: 250px;"></canvas>
+            </div>
+        </div>
+
+        <!-- Hidden video container -->
+        <div class="video-container" style="display: none;">
+            <video id="videoStream" autoplay playsinline></video>
+        </div>
+    </div>
+
+    <script>
+        let chart = null;
+        let detectionRunning = false;
+        let sessionStartTime = null;
+        let peopleHistory = [];
+
+        function initChart() {
+            const ctx = document.getElementById('peopleChart').getContext('2d');
+            if (chart) chart.destroy();
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Количество людей',
+                        data: [],
+                        borderColor: 'rgba(77, 209, 255, 0.8)',
+                        backgroundColor: 'rgba(77, 209, 255, 0.1)',
+                        tension: 0.3,
+                        fill: true,
+                        pointRadius: 3,
+                        pointBackgroundColor: 'rgba(77, 209, 255, 0.8)',
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: 'rgba(255, 255, 255, 0.8)',
+                                font: { family: 'Inter, sans-serif' }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { color: 'rgba(255, 255, 255, 0.6)' },
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                        },
+                        x: {
+                            ticks: { color: 'rgba(255, 255, 255, 0.6)' },
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function startDetection() {
+            detectionRunning = true;
+            sessionStartTime = Date.now();
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('startBtn').classList.add('active');
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('startDetectionBtn').disabled = true;
+            initChart();
+            updateStatus();
+        }
+
+        function stopDetection() {
+            detectionRunning = false;
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('startBtn').classList.remove('active');
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('startDetectionBtn').disabled = false;
+        }
+
+        function saveSnapshot() {
+            alert('Снимок сохранён в папку snapshots/');
+        }
+
+        function resetStats() {
+            peopleHistory = [];
+            document.getElementById('peopleValue').textContent = '0';
+            document.getElementById('maxPeopleValue').textContent = '0';
+            document.getElementById('sessionTime').textContent = '0';
+            initChart();
+        }
+
+        async function updateStatus() {
+            if (!detectionRunning) return;
+
+            try {
+                const heatmapRes = await fetch('/get_heatmap');
+                if (heatmapRes.ok) {
+                    const data = await heatmapRes.json();
+                    document.getElementById('peopleValue').textContent = data.total_people || 0;
+                    document.getElementById('maxPeopleValue').textContent = data.max_people || 0;
+                    document.getElementById('congestionValue').textContent = (data.congestion_level || 0) + '%';
+                    document.getElementById('hotspotCount').textContent = data.hotspots.length || 0;
+
+                    if (data.zones && typeof data.zones === 'object') {
+                        const zoneItems = document.querySelectorAll('.zone-item');
+                        // Порядок зон: top_left, top_center, top_right, middle_left, middle_center, middle_right, bottom_left, bottom_center, bottom_right
+                        const zoneOrder = ['top_left', 'top_center', 'top_right', 'middle_left', 'middle_center', 'middle_right', 'bottom_left', 'bottom_center', 'bottom_right'];
+                        zoneOrder.forEach((zoneKey, idx) => {
+                            if (zoneItems[idx]) {
+                                const value = data.zones[zoneKey] || 0;
+                                zoneItems[idx].querySelector('.zone-count').textContent = Math.round(value);
+                                zoneItems[idx].querySelector('.zone-percent').textContent = Math.round((value || 0) * 100 / (data.total_people || 1)) + '%';
+                            }
+                        });
+                    }
+                }
+
+                const imgRes = await fetch('/get_heatmap_image');
+                if (imgRes.ok) {
+                    const imgData = await imgRes.json();
+                    if (imgData.status === 'success' && imgData.image) {
+                        // Установить base64 как src изображения
+                        const dataUrl = 'data:image/jpg;base64,' + imgData.image;
+                        document.getElementById('heatmapImage').src = dataUrl;
+                    }
+                }
+
+                const forecastRes = await fetch('/predict_load');
+                if (forecastRes.ok) {
+                    const forecast = await forecastRes.json();
+                    document.getElementById('forecast10').textContent = Math.round(forecast['10_min'] || 0);
+                    document.getElementById('forecast30').textContent = Math.round(forecast['30_min'] || 0);
+                    document.getElementById('forecast60').textContent = Math.round(forecast['60_min'] || 0);
+                    
+                    // Получить рекомендации из того же ответа
+                    const panel = document.getElementById('recommendationsPanel');
+                    if (panel && forecast.recommendations) {
+                        panel.innerHTML = '';
+                        (forecast.recommendations || []).forEach(r => {
+                            const div = document.createElement('div');
+                            div.className = 'recommendation-item';
+                            if (r.level === 'warning') div.classList.add('warning');
+                            if (r.level === 'danger') div.classList.add('danger');
+                            div.textContent = r.text;
+                            panel.appendChild(div);
+                        });
+                    }
+                }
+
+                const riskRes = await fetch('/get_risk_zones');
+                if (riskRes.ok) {
+                    const risks = await riskRes.json();
+                    const panel = document.getElementById('riskZonesPanel');
+                    panel.innerHTML = '';
+                    if (risks.risk_zones && risks.risk_zones.length > 0) {
+                        risks.risk_zones.forEach(zone => {
+                            const div = document.createElement('div');
+                            div.className = 'risk-item';
+                            div.innerHTML = `<div class="risk-level">${zone.level.toUpperCase()}</div><div>Зона: ${zone.zone_id}</div>`;
+                            panel.appendChild(div);
+                        });
+                    } else {
+                        const div = document.createElement('div');
+                        div.className = 'info-box';
+                        div.style.background = 'rgba(55,167,255,.08)';
+                        div.style.borderColor = 'rgba(55,167,255,.2)';
+                        div.innerHTML = '<b>Риск не обнаружен</b><br>Текущая загруженность в норме.';
+                        panel.appendChild(div);
+                    }
+                }
+
+                if (sessionStartTime) {
+                    const elapsed = Math.floor((Date.now() - sessionStartTime) / 1000);
+                    document.getElementById('sessionTime').textContent = elapsed;
+                }
+
+                const people = parseInt(document.getElementById('peopleValue').textContent) || 0;
+                peopleHistory.push(people);
+                if (peopleHistory.length > 60) peopleHistory.shift();
+
+                if (chart) {
+                    chart.data.labels = Array.from({length: peopleHistory.length}, (_, i) => i);
+                    chart.data.datasets[0].data = peopleHistory;
+                    chart.update();
+                }
+
+            } catch (error) {
+                console.error('Error updating status:', error);
+            }
+
+            if (detectionRunning) {
+                setTimeout(updateStatus, 1000);
+            }
+        }
+
+        initChart();
+    </script>
+</body>
+</html>

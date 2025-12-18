@@ -1,0 +1,180 @@
+{
+  "system": {
+    "name": "НИКС",
+    "version": "1.0.0",
+    "description": "Система мониторинга и прогнозирования загруженности помещений"
+  },
+  "detection": {
+    "model": "MobileNetSSD",
+    "confidence_threshold": 0.45,
+    "min_detection_area": 1000,
+    "frame_skip": 0,
+    "tracking_distance_threshold": 60
+  },
+  "heatmap": {
+    "enabled": true,
+    "grid_size": 32,
+    "decay_factor": 0.95,
+    "hotspot_percentile": 75,
+    "update_interval_ms": 100
+  },
+  "prediction": {
+    "enabled": true,
+    "model_type": "linear_regression",
+    "history_size": 3600,
+    "forecast_periods": [10, 30, 60],
+    "update_interval_ms": 5000
+  },
+  "risk_detection": {
+    "enabled": true,
+    "critical_threshold": 0.9,
+    "high_threshold": 0.7,
+    "medium_threshold": 0.5,
+    "update_interval_ms": 2000
+  },
+  "camera": {
+    "default_source": 0,
+    "resolution": {
+      "width": 1280,
+      "height": 720
+    },
+    "fps": 30,
+    "iphone": {
+      "default_ip": "192.168.1.100",
+      "default_port": 8080
+    }
+  },
+  "recording": {
+    "enabled": false,
+    "format": "mp4v",
+    "output_dir": "./recordings/"
+  },
+  "web_interface": {
+    "host": "0.0.0.0",
+    "port": 5000,
+    "debug": false,
+    "update_interval_ms": 2000,
+    "heatmap_update_interval_ms": 3000
+  },
+  "data_persistence": {
+    "save_snapshots": true,
+    "snapshots_dir": "./snapshots/",
+    "max_snapshots": 10,
+    "save_statistics": false,
+    "statistics_file": "./stats/statistics.json"
+  },
+  "features": {
+    "1": {
+      "id": 1,
+      "name": "FPS Counter",
+      "description": "Показывать счетчик кадров в секунду",
+      "enabled": true
+    },
+    "2": {
+      "id": 2,
+      "name": "Object Trails",
+      "description": "Показывать траектории движения объектов",
+      "enabled": true
+    },
+    "3": {
+      "id": 3,
+      "name": "People Counter",
+      "description": "Счетчик уникальных обнаруженных людей",
+      "enabled": true
+    },
+    "4": {
+      "id": 4,
+      "name": "Bounding Box Smoothing",
+      "description": "Сглаживание границ обнаруженных объектов",
+      "enabled": true
+    },
+    "5": {
+      "id": 5,
+      "name": "Motion Detection",
+      "description": "Обнаружение движения",
+      "enabled": false
+    },
+    "6": {
+      "id": 6,
+      "name": "Highlight Largest",
+      "description": "Выделять самого крупного человека красным цветом",
+      "enabled": true
+    },
+    "7": {
+      "id": 7,
+      "name": "Head Crop",
+      "description": "Обрезать и сохранять область головы",
+      "enabled": false
+    },
+    "8": {
+      "id": 8,
+      "name": "Save on Detection",
+      "description": "Сохранять кадры при обнаружении",
+      "enabled": false
+    },
+    "9": {
+      "id": 9,
+      "name": "Show Confidence",
+      "description": "Показывать значение уверенности детекции",
+      "enabled": true
+    },
+    "10": {
+      "id": 10,
+      "name": "Auto Exposure",
+      "description": "Автоматическая коррекция экспозиции",
+      "enabled": true
+    },
+    "11": {
+      "id": 11,
+      "name": "Auto Brightness",
+      "description": "Автоматическая коррекция яркости",
+      "enabled": true
+    },
+    "12": {
+      "id": 12,
+      "name": "Zoom on Detection",
+      "description": "Приближение на обнаруженного человека",
+      "enabled": false
+    },
+    "13": {
+      "id": 13,
+      "name": "Sound Alert",
+      "description": "Звуковой сигнал при появлении человека",
+      "enabled": false
+    },
+    "14": {
+      "id": 14,
+      "name": "Area Calculator",
+      "description": "Вычисление площади обнаруженного человека",
+      "enabled": true
+    },
+    "15": {
+      "id": 15,
+      "name": "Object Center",
+      "description": "Рисовать центр объекта",
+      "enabled": true
+    }
+  },
+  "logging": {
+    "level": "INFO",
+    "file": "./logs/niks.log",
+    "max_size_mb": 10,
+    "backup_count": 5
+  },
+  "notifications": {
+    "critical_load": {
+      "enabled": true,
+      "threshold": 0.9,
+      "message": "Помещение переполнено!"
+    },
+    "high_load": {
+      "enabled": true,
+      "threshold": 0.7,
+      "message": "Помещение загружено"
+    },
+    "anomaly_detected": {
+      "enabled": true,
+      "message": "Обнаружено аномальное поведение"
+    }
+  }
+}
